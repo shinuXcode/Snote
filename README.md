@@ -9,32 +9,47 @@ Open-source, offline-first handwriting and rich-text notes for Android, iOS, Win
 - `app/` — Flutter client and local SQLite/file storage
 - `website/` — multipage product showcase and downloads
 - `.github/workflows/` — CI, beta and release automation
+- `docs/byoc-storage.md` — Bring Your Own Cloud architecture and setup
+- `CONTRIBUTING.md` — contribution and security-reporting guidance
 
 ## Privacy and storage
 
-Snotee is intentionally offline-first: notes remain on the device using SQLite and local files. No account, hosted database, Snotee server or automatic cross-device sync is required. To move notebooks between devices, use a user-controlled encrypted `.snote` backup and transfer it through a storage or sharing service you choose. The app does not pay for or operate that storage. Full-fidelity export/restore validation, especially for handwriting page and stroke files, remains a separate acceptance requirement.
+Snotee is local-first. Notes are written to device-local SQLite and local files. No Snotee account, central database, hosted sync server, or Snotee-owned storage bucket is required.
+
+### Bring Your Own Cloud (BYOC)
+
+The first BYOC milestone adds user-configured WebDAV storage for Nextcloud, ownCloud and compatible servers. The app can upload and restore a manually initiated encrypted notebook backup. The archive uses the existing PBKDF2-HMAC-SHA256 key derivation and AES-256-GCM authenticated encryption. WebDAV credentials are stored using the platform secure-storage facility.
+
+**Important: this is encrypted cloud backup/restore, not automatic live synchronization.** Restore currently imports notes as copies so it does not overwrite existing local work. Automatic multi-device sync requires a durable change journal, stable vault/device identifiers, conditional remote revisions, safe conflict resolution and cross-device tests. See `docs/byoc-storage.md`.
+
+The user chooses and pays for their own storage provider. Snotee does not proxy or host notebook files. Provider accounts, quotas, API terms and availability are controlled by the provider.
 
 ## Local setup
 
-```sh
-cd app
-flutter pub get
-flutter run
-```
+    cd app
+    flutter pub get
+    flutter run
 
 For the showcase website:
 
-```sh
-cd website
-npm install
-npm run typecheck
-npm run build
-```
+    cd website
+    npm install
+    npm run typecheck
+    npm run build
+
+## Verification
+
+    cd app
+    dart format --output=none --set-exit-if-changed lib test
+    flutter analyze
+    flutter test
+
+A feature is only described as verified after the corresponding CI checks and real-device tests pass. WebDAV unit tests use a mocked HTTP client; they do not replace tests against a real Nextcloud/ownCloud server.
 
 ## Release
 
-The release workflow builds Android, Windows, Linux, macOS, iOS (unsigned) and Web artifacts.
+The release workflow builds Android, Windows, Linux, macOS, iOS (unsigned) and Web artifacts. Check the release notes and platform-specific signing status before installing.
 
 ## License
 
-MIT
+MIT. See `LICENSE`.
