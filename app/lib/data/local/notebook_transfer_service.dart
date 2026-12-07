@@ -502,8 +502,19 @@ class NotebookTransferService {
         final sortOrder = (item['sortOrder'] as num?)?.toInt() ?? 0;
         final isFavorite = item['isFavorite'] == true;
         if (preserveIds) {
-          final existing = await folders.get(oldId);
-          if (existing == null) {
+          try {
+            // updateFromSync also revives soft-deleted rows, preserving their
+            // primary key instead of attempting a duplicate insert.
+            await folders.updateFromSync(
+              id: oldId,
+              name: folderName,
+              parentId: mappedParentId,
+              colorValue: colorValue,
+              iconKey: iconKey,
+              sortOrder: sortOrder,
+              isFavorite: isFavorite,
+            );
+          } on StateError {
             await folders.create(
               id: oldId,
               name: folderName,
@@ -511,16 +522,16 @@ class NotebookTransferService {
               colorValue: colorValue,
               iconKey: iconKey,
             );
+            await folders.updateFromSync(
+              id: oldId,
+              name: folderName,
+              parentId: mappedParentId,
+              colorValue: colorValue,
+              iconKey: iconKey,
+              sortOrder: sortOrder,
+              isFavorite: isFavorite,
+            );
           }
-          await folders.updateFromSync(
-            id: oldId,
-            name: folderName,
-            parentId: mappedParentId,
-            colorValue: colorValue,
-            iconKey: iconKey,
-            sortOrder: sortOrder,
-            isFavorite: isFavorite,
-          );
           folderMap[oldId] = oldId;
         } else {
           final newFolder = await folders.create(
