@@ -1620,6 +1620,10 @@ class _NotesHomePageState extends State<NotesHomePage> {
                         notes: _filteredNotes,
                         selected: _selected,
                         loading: _loading,
+                        // Tablet split workspaces use the richer card-based
+                        // manager so bulk selection and folder actions remain
+                        // available without relying on hover-only controls.
+                        compact: screenWidth < 1120,
                         gridView: _gridView,
                         onToggleView: () => setState(() => _gridView = !_gridView),
                         onOpenTreeFolder: _openTreeFolder,
