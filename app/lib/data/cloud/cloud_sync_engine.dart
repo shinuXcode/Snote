@@ -208,7 +208,10 @@ class CloudSyncEngine {
     final manifest = _decodeManifest(manifestObject);
     final remoteNotes = Map<String, dynamic>.from(manifest['notes'] as Map);
     final localNotes = await _notes.listAllVisible();
+    final localTrash = await _notes.listTrash();
     final localIds = localNotes.map((note) => note.id).toSet();
+    final localTrashIds = localTrash.map((note) => note.id).toSet();
+    final allLocalIds = <String>{...localIds, ...localTrashIds};
     var uploaded = 0;
     var downloaded = 0;
     var conflicts = 0;
@@ -278,11 +281,68 @@ class CloudSyncEngine {
       }
     }
 
+    // Propagate local trash as a tombstone only for notes that were previously
+    // present in the shared vault. A remote edit is preserved as a conflict copy.
+    for (final note in localTrash) {
+      final entry = _entry(remoteNotes, note.id);
+      final remoteHead = _head(entry);
+      if (remoteHead.isEmpty || remoteHead['deleted'] == true) continue;
+      final baseline = baselines[note.id];
+      final remoteHash = remoteHead['hash']?.toString() ?? '';
+      if (baseline == null || baseline != remoteHash) {
+        await _importRemote(
+          head: remoteHead,
+          password: password,
+          preserveIds: false,
+          titleSuffix: ' (recovered before deletion from ${remoteHead['deviceId'] ?? 'another device'})',
+        );
+        conflicts++;
+      }
+      final deletedAt = note.deletedAt ?? DateTime.now().millisecondsSinceEpoch;
+      _appendVersion(entry, <String, dynamic>{
+        'deleted': true,
+        'deletedAt': deletedAt,
+        'updatedAt': deletedAt,
+        'deviceId': deviceId,
+      });
+      remoteNotes[note.id] = entry;
+      nextBaselines[note.id] = 'deleted:$deletedAt';
+    }
+
+    // Apply remote tombstones only when this device has not edited the note
+    // since its last successful sync. Otherwise publish the local version.
     for (final item in remoteNotes.entries) {
-      if (localIds.contains(item.key)) continue;
       final entry = _entry(remoteNotes, item.key);
       final head = _head(entry);
-      if (head.isEmpty || head['deleted'] == true) continue;
+      if (head.isEmpty) continue;
+      if (head['deleted'] == true) {
+        if (localTrashIds.contains(item.key)) {
+          nextBaselines[item.key] = 'deleted:${head['deletedAt'] ?? head['updatedAt'] ?? 0}';
+          continue;
+        }
+        final local = await _notes.get(item.key);
+        if (local == null) continue;
+        final localHash = await _hashNote(local);
+        final baseline = baselines[item.key];
+        if (baseline != null && baseline == localHash) {
+          await _notes.delete(item.key);
+          nextBaselines[item.key] = 'deleted:${head['deletedAt'] ?? head['updatedAt'] ?? 0}';
+        } else {
+          final localHead = await _uploadSnapshot(
+            note: local,
+            hash: localHash,
+            deviceId: deviceId,
+            password: password,
+          );
+          _appendVersion(entry, localHead);
+          remoteNotes[item.key] = entry;
+          nextBaselines[item.key] = localHash;
+          conflicts++;
+          uploaded++;
+        }
+        continue;
+      }
+      if (allLocalIds.contains(item.key)) continue;
       await _importRemote(head: head, password: password, preserveIds: true);
       nextBaselines[item.key] = head['hash']?.toString() ?? '';
       downloaded++;
