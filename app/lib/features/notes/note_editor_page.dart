@@ -3205,16 +3205,16 @@ class _NoteEditorPageState extends State<NoteEditorPage> with WidgetsBindingObse
     final length = _settings.getDouble('editorV2ToolbarLength').clamp(160.0, 900.0).toDouble();
     final thickness = _settings.getDouble('editorV2ToolbarThickness').clamp(34.0, 88.0).toDouble();
     final margin = EdgeInsets.fromLTRB(
-      _settings.getDouble('editorV2ToolbarMarginLeft').clamp(0.0, 24.0),
-      _settings.getDouble('editorV2ToolbarMarginTop').clamp(0.0, 24.0),
-      _settings.getDouble('editorV2ToolbarMarginRight').clamp(0.0, 24.0),
-      _settings.getDouble('editorV2ToolbarMarginBottom').clamp(0.0, 24.0),
+      _settings.getDouble('editorV2ToolbarMarginLeft').clamp(0.0, 24.0).toDouble(),
+      _settings.getDouble('editorV2ToolbarMarginTop').clamp(0.0, 24.0).toDouble(),
+      _settings.getDouble('editorV2ToolbarMarginRight').clamp(0.0, 24.0).toDouble(),
+      _settings.getDouble('editorV2ToolbarMarginBottom').clamp(0.0, 24.0).toDouble(),
     );
     final innerPadding = EdgeInsets.fromLTRB(
-      _settings.getDouble('editorV2ToolbarPaddingLeft').clamp(0.0, 16.0),
-      _settings.getDouble('editorV2ToolbarPaddingTop').clamp(0.0, 16.0),
-      _settings.getDouble('editorV2ToolbarPaddingRight').clamp(0.0, 16.0),
-      _settings.getDouble('editorV2ToolbarPaddingBottom').clamp(0.0, 16.0),
+      _settings.getDouble('editorV2ToolbarPaddingLeft').clamp(0.0, 16.0).toDouble(),
+      _settings.getDouble('editorV2ToolbarPaddingTop').clamp(0.0, 16.0).toDouble(),
+      _settings.getDouble('editorV2ToolbarPaddingRight').clamp(0.0, 16.0).toDouble(),
+      _settings.getDouble('editorV2ToolbarPaddingBottom').clamp(0.0, 16.0).toDouble(),
     );
     return Padding(
       padding: margin,
@@ -3228,7 +3228,7 @@ class _NoteEditorPageState extends State<NoteEditorPage> with WidgetsBindingObse
             child: IconButtonTheme(
               data: IconButtonThemeData(
                 style: IconButton.styleFrom(
-                  fixedSize: Size(32, math.max(34, thickness - 2)),
+                  fixedSize: Size(32.0, thickness),
                   padding: EdgeInsets.zero,
                   visualDensity: VisualDensity.compact,
                 ),
