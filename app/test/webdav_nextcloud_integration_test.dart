@@ -27,6 +27,11 @@ void main() {
         expect(utf8.decode(stored!.bytes), 'first revision');
         expect(stored.revision, isNotNull);
 
+        await expectLater(
+          client.writeFile(path, utf8.encode('must not replace an existing immutable snapshot'), createOnly: true),
+          throwsA(isA<WebDavException>().having((error) => error.statusCode, 'statusCode', 412)),
+        );
+
         final secondRevision = await client.writeFile(
           path,
           utf8.encode('second revision'),
