@@ -642,6 +642,7 @@ class NotebookTransferService {
         await repository.saveContent(
           pending.note.id,
           _remapAssetReferences(content, assetIdMap),
+          preserveUpdatedAt: preserveIds,
         );
       }
     }
