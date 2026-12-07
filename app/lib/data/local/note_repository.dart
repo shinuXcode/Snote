@@ -244,6 +244,37 @@ class NoteRepository {
     });
   }
 
+  /// Updates note metadata from a verified remote snapshot while preserving
+  /// the stable note ID. Content is applied separately after archive validation.
+  Future<void> updateFromSync({
+    required String id,
+    required String title,
+    required String? folderId,
+    required String noteType,
+    required int updatedAt,
+    required bool isFavorite,
+  }) async {
+    final db = await _db;
+    await db.transaction((tx) async {
+      final changed = await tx.update(
+        'notes',
+        {
+          'title': title,
+          'folder_id': folderId,
+          'note_type': noteType,
+          'updated_at': updatedAt,
+          'is_favorite': isFavorite ? 1 : 0,
+          'deleted_at': null,
+        },
+        where: 'id = ? AND owner_id = ?',
+        whereArgs: [id, SnoteAccountScope.ownerId],
+      );
+      if (changed == 0) {
+        throw StateError('The note to update no longer exists.');
+      }
+    });
+  }
+
   Future<void> rename(String id, String title) async {
     final trimmed = title.trim();
     if (trimmed.isEmpty) return;
