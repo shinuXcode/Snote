@@ -15,11 +15,11 @@ Android, iOS, macOS, Windows, Linux and Web. Provider integration behavior can v
 
 The app uses local SQLite metadata and platform-local file storage. Use the encrypted notebook backup/restore flow to create portable copies.
 
-### BYOC WebDAV milestone
+### BYOC multi-device sync
 
-Open Local Backups → Your Cloud Storage to connect a Nextcloud, ownCloud or compatible WebDAV server. Use a provider-generated app password and an HTTPS WebDAV URL. The app encrypts a notebook archive before upload.
+Open Local Backups → Your Cloud Storage to connect Nextcloud/ownCloud/WebDAV, Google Drive, Dropbox or OneDrive. The app encrypts note snapshots before upload, keeps stable note IDs, checks provider revisions and preserves simultaneous edits as conflict copies. Note deletions are propagated as tombstones.
 
-This release supports manual encrypted backup and restore only. Restore imports notes as copies; it is not an automatic multi-device sync or merge engine. See `../docs/byoc-storage.md` for setup, security notes and the synchronization roadmap.
+Automatic sync is opt-in and requires choosing to store the notebook encryption password in device secure storage. Google Drive, Dropbox and OneDrive currently require a manually supplied OAuth access token; built-in OAuth sign-in and token refresh are not included. Conflict copies are not collaborative stroke-level merges. See `../docs/byoc-storage.md` for provider scopes, setup and exact behavior.
 
 ## Release builds
 
