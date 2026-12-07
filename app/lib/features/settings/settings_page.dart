@@ -149,7 +149,7 @@ class _SettingsPageState extends State<SettingsPage> {
           unit: 'px',
         ),
         _dimensionSlider(
-          icon: Icons.width_normal_rounded,
+          icon: Icons.aspect_ratio_rounded,
           key: 'editorV2ToolbarThickness',
           title: 'Toolbox breadth',
           min: 34,
