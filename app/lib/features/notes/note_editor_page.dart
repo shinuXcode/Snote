@@ -4004,7 +4004,7 @@ class _NoteEditorPageState extends State<NoteEditorPage> with WidgetsBindingObse
           child: SizedBox(
             width: 40,
             height: 40,
-            child: Icon(icon, color: Theme.of(context).colorScheme.primary),
+            child: Center(child: tool == null ? Icon(icon, color: Theme.of(context).colorScheme.primary) : _toolGlyph(tool, size: 24)),
           ),
         ),
         childWhenDragging: Opacity(opacity: .25, child: inner),
