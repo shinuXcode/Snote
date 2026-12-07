@@ -151,6 +151,7 @@ class _CloudStoragePageState extends State<CloudStoragePage> {
         );
       }
       store = await _createStore(_provider);
+      if (store is WebDavObjectStore) await store.client.testConnection();
       await store.read('snotee-sync/manifest.json');
       if (mounted) setState(() {
         _saved = true;
@@ -314,7 +315,8 @@ class _CloudStoragePageState extends State<CloudStoragePage> {
   }
 
   Future<void> _setAutoSync(bool value) async {
-    if (value && !_rememberSyncPassword) {
+    final savedPassword = await _tokens.readSyncPassword();
+    if (value && (!_rememberSyncPassword || savedPassword == null || savedPassword.isEmpty)) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Enable “Remember sync password” and run one sync before automatic sync.')),
       );
