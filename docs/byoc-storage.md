@@ -47,7 +47,7 @@ If a token expires, automatic sync pauses until the token is replaced. The encry
 
 Note deletions are synchronized as tombstones. A remote deletion is applied only if the local note still matches the last synchronized baseline; a locally edited note is preserved and published instead. A local deletion that races with a remote edit preserves the remote version as a recovery copy.
 
-Folder metadata travels with note snapshots when a note in that folder is synchronized. Folder-only changes (for example, renaming an empty folder without editing a note) are not independently synchronized yet.
+Ancestor folder metadata (name, parent, color, icon, order and favorite state) is included in note fingerprints and travels with note snapshots. Renaming, recoloring or reordering a folder that contains notes therefore publishes updated snapshots on the next sync. Empty folders with no notes are not independently synchronized yet.
 
 ## Nextcloud real-server integration test
 
