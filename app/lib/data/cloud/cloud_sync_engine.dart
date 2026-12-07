@@ -202,6 +202,9 @@ class CloudSyncEngine {
     final deviceId = await _deviceId();
     final baselines = await _readBaselines();
     final manifestObject = await store.read(_manifestPath);
+    if (manifestObject != null && (manifestObject.revision == null || manifestObject.revision!.isEmpty)) {
+      throw StateError('This storage provider did not return a file revision. Snotee cannot safely sync concurrent edits without conditional writes.');
+    }
     final manifest = _decodeManifest(manifestObject);
     final remoteNotes = Map<String, dynamic>.from(manifest['notes'] as Map);
     final localNotes = await _notes.listAllVisible();
