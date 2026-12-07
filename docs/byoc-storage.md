@@ -60,6 +60,8 @@ The BYOC Nextcloud Integration GitHub Actions workflow starts an ephemeral Nextc
 
 This verifies protocol behavior against a real Nextcloud server in CI. It does not replace testing against a user's own Nextcloud host or testing two physical devices.
 
+The Flutter sync-engine integration test also creates two independent SQLite databases and shares one revision-aware in-memory cloud store between them. It verifies first-device upload, second-device import with stable note IDs, one-sided remote update, and simultaneous edits that produce a retained conflict copy. This is a deterministic two-device simulation, not a physical-device network test.
+
 ## Nextcloud setup
 
 1. Create a dedicated Nextcloud app password for Snotee.
