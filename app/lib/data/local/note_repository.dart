@@ -83,8 +83,8 @@ class NoteRepository {
       title: title.trim().isEmpty ? 'Untitled note' : title.trim(),
       folderId: folderId,
       noteType: noteType,
-      createdAt: now,
-      updatedAt: now,
+      createdAt: createdAt ?? now,
+      updatedAt: updatedAt ?? now,
       version: 1,
     );
 
