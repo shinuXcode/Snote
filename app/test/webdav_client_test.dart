@@ -33,9 +33,12 @@ void main() {
       await client.testConnection();
 
       expect(captured.method, 'PROPFIND');
-      expect(captured.headers['depth'], '0');
+      String header(String name) => captured.headers.entries
+          .firstWhere((entry) => entry.key.toLowerCase() == name.toLowerCase())
+          .value;
+      expect(header('depth'), '0');
       expect(
-        captured.headers['authorization'],
+        header('authorization'),
         'Basic ${base64Encode(utf8.encode('alice:secret-app-password'))}',
       );
       await client.close();
