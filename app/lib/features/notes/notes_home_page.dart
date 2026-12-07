@@ -656,17 +656,35 @@ class _NotesHomePageState extends State<NotesHomePage> {
     ];
     const icons = <String, String>{
       'folder': 'Folder',
-      'book': 'Book',
+      'book': 'Reading',
+      'school': 'School',
       'science': 'Science',
-      'math': 'Math',
-      'star': 'Star',
+      'math': 'Mathematics',
+      'language': 'Languages',
+      'history': 'History',
+      'physics': 'Physics',
+      'chemistry': 'Chemistry',
+      'biology': 'Biology',
+      'art': 'Art & design',
+      'code': 'Coding',
+      'star': 'Favorites',
       'lightbulb': 'Ideas',
       'work': 'Work',
+      'project': 'Projects',
+      'finance': 'Finance',
+      'health': 'Health',
+      'travel': 'Travel',
+      'music': 'Music',
+      'photos': 'Photos',
+      'pdf': 'PDFs',
+      'tasks': 'Tasks',
+      'calendar': 'Calendar',
+      'personal': 'Personal',
       'archive': 'Archive',
     };
     var colorValue = folder.colorValue;
     var coverKey = folder.iconKey.startsWith('cover:') ? folder.iconKey : null;
-    var iconKey = coverKey == null ? folder.iconKey : 'folder';
+    var iconKey = coverKey == null && icons.containsKey(folder.iconKey) ? folder.iconKey : 'folder';
     final result = await showDialog<Map<String, Object?>>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
@@ -2117,6 +2135,10 @@ class _HierarchyPanel extends StatelessWidget {
         visibleFolders.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
     }
     final renderedFolders = visibleFolders.take(folderRenderLimit).toList();
+    // Compact cards scale with the current window width rather than assuming
+    // a single phone size; the editor split view uses its own wider tree pane.
+    final compactCardWidth =
+        ((MediaQuery.sizeOf(context).width - 36) / 2).clamp(132.0, 190.0);
 
     return ListView(
       padding: EdgeInsets.fromLTRB(compact ? 12 : 14, 4, compact ? 12 : 14, 110),
@@ -2214,7 +2236,7 @@ class _HierarchyPanel extends StatelessWidget {
               children: renderedFolders.map((folder) {
                 final isSelected = selectedFolderIds.contains(folder.id);
                 return SizedBox(
-                  width: compact ? 152 : 174,
+                  width: compact ? compactCardWidth : 174,
                   child: _FolderCoverCard(
                     folder: folder,
                     selected: isSelected,
@@ -2258,7 +2280,7 @@ class _HierarchyPanel extends StatelessWidget {
               final isSelected = selected?.id == note.id;
               final cover = _noteCoverKey(note);
               return SizedBox(
-                width: compact ? 155 : 166,
+                width: compact ? compactCardWidth : 166,
                 child: Card(
                   clipBehavior: Clip.antiAlias,
                   color: isSelected
