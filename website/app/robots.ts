@@ -4,7 +4,7 @@ const site = "https://snotee.vercel.app";
 
 export default function robots(): MetadataRoute.Robots {
   const crawlable = { userAgent: "*", allow: "/", disallow: ["/api/"] };
-  const searchAgents = ["Googlebot", "Bingbot", "OAI-SearchBot", "PerplexityBot"];
+  const searchAgents = ["Googlebot", "Bingbot", "OAI-SearchBot", "ChatGPT-User", "PerplexityBot", "ClaudeBot"];
   return {
     rules: [
       crawlable,
