@@ -4392,6 +4392,8 @@ class _NoteEditorPageState extends State<NoteEditorPage> with WidgetsBindingObse
               GestureDetector(
                 onPanUpdate: (details) {
                   final size = MediaQuery.sizeOf(context);
+                  final panelWidth = _settings.getDouble('toolShowcaseWidth').clamp(190.0, 420.0).toDouble();
+                  final panelHeight = _settings.getDouble('toolShowcaseHeight').clamp(180.0, 640.0).toDouble();
                   final panelObject = _showcaseKey.currentContext?.findRenderObject();
                   final stackObject = _editorStackKey.currentContext?.findRenderObject();
                   var origin = Offset(_showcaseX, _showcaseY);
@@ -4400,17 +4402,19 @@ class _NoteEditorPageState extends State<NoteEditorPage> with WidgetsBindingObse
                   }
                   setState(() {
                     _showcaseDock = 'free';
-                    _showcaseX = (origin.dx + details.delta.dx).clamp(4.0, math.max(4.0, size.width - 260)).toDouble();
-                    _showcaseY = (origin.dy + details.delta.dy).clamp(50.0, math.max(50.0, size.height - 300)).toDouble();
+                    _showcaseX = (origin.dx + details.delta.dx).clamp(4.0, math.max(4.0, size.width - panelWidth)).toDouble();
+                    _showcaseY = (origin.dy + details.delta.dy).clamp(50.0, math.max(50.0, size.height - panelHeight)).toDouble();
                   });
                 },
                 onPanEnd: (_) {
                   final size = MediaQuery.sizeOf(context);
+                  final panelWidth = _settings.getDouble('toolShowcaseWidth').clamp(190.0, 420.0).toDouble();
+                  final panelHeight = _settings.getDouble('toolShowcaseHeight').clamp(180.0, 640.0).toDouble();
                   final distances = <String, double>{
                     'left': _showcaseX,
-                    'right': size.width - (_showcaseX + 250),
+                    'right': size.width - (_showcaseX + panelWidth),
                     'top': _showcaseY - 50,
-                    'bottom': size.height - (_showcaseY + 280),
+                    'bottom': size.height - (_showcaseY + panelHeight),
                   };
                   final nearest = distances.entries.reduce((a, b) => a.value < b.value ? a : b);
                   if (nearest.value.abs() < 70) {
