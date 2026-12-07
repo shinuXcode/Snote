@@ -304,13 +304,10 @@ class OneDriveObjectStore implements CloudObjectStore {
   final http.Client _client;
   static const _api = 'https://graph.microsoft.com/v1.0/me/drive/special/approot';
 
-  String _encodedPath(String path) => path
-      .split('/')
-      .where((part) => part.isNotEmpty)
-      .map(Uri.encodeComponent)
-      .join('/');
+  String _name(String path) =>
+      'snotee_${base64Url.encode(utf8.encode(path)).replaceAll('=', '')}';
 
-  Uri _itemUri(String path) => Uri.parse('$_api:/${_encodedPath(path)}:');
+  Uri _itemUri(String path) => Uri.parse('$_api:/${_name(path)}:');
 
   Future<http.Response> _send(String method, Uri uri,
       {Map<String, String> headers = const {}, List<int>? body}) async {
@@ -324,28 +321,6 @@ class OneDriveObjectStore implements CloudObjectStore {
     ).timeout(const Duration(seconds: 30));
   }
 
-  Future<void> _ensureFolders(String path) async {
-    final parts = path.split('/').where((part) => part.isNotEmpty).toList();
-    if (parts.length < 2) return;
-    var parent = '$_api:';
-    for (final part in parts.take(parts.length - 1)) {
-      final uri = Uri.parse('$parent/children');
-      final response = await _send(
-        'POST',
-        uri,
-        headers: const {'Content-Type': 'application/json'},
-        body: utf8.encode(jsonEncode({
-          'name': part,
-          'folder': <String, Object?>{},
-          '@microsoft.graph.conflictBehavior': 'fail',
-        })),
-      );
-      if (response.statusCode != 201 && response.statusCode != 409 && response.statusCode != 400) {
-        throw StateError('OneDrive folder setup failed (HTTP ${response.statusCode}).');
-      }
-      parent = '$parent/${Uri.encodeComponent(part)}:';
-    }
-  }
 
   @override
   Future<CloudObject?> read(String path) async {
@@ -372,7 +347,6 @@ class OneDriveObjectStore implements CloudObjectStore {
     String? expectedRevision,
     bool createOnly = false,
   }) async {
-    await _ensureFolders(path);
     final response = await _send(
       'PUT',
       Uri.parse('${_itemUri(path).toString()}/content'),
