@@ -7,6 +7,7 @@ import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import 'package:snote/data/cloud/cloud_storage_adapters.dart';
 import 'package:snote/data/cloud/cloud_sync_engine.dart';
 import 'package:snote/data/local/database.dart';
 import 'package:snote/data/local/folder_repository.dart';
