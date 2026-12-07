@@ -116,7 +116,7 @@ class CloudSyncEngine {
     final assetDigests = <Map<String, Object?>>[];
     for (var index = 0; index < assets.length; index++) {
       final asset = assets[index];
-      content = content.replaceAll(asset.id, '__snote_asset_$index__');
+      content = content.replaceAll(asset.id, '__snote_asset_${index}__');
       final bytes = await _documents.readBytes(asset);
       assetDigests.add({
         'index': index,
