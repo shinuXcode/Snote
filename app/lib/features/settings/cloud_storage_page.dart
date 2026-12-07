@@ -98,16 +98,14 @@ class _CloudStoragePageState extends State<CloudStoragePage> {
     if (provider == 'webdav') {
       final config = await _webDavConfiguration();
       final base = Uri.parse(config.url);
-      final segments = <String>[
-        ...base.pathSegments.where((part) => part.isNotEmpty),
-        ...config.folder.split('/').where((part) => part.isNotEmpty),
-      ];
-      final root = base.replace(pathSegments: segments);
-      return WebDavObjectStore(WebDavClient(
-        serverUri: root,
-        username: config.username,
-        appPassword: config.appPassword,
-      ));
+      return WebDavObjectStore(
+        WebDavClient(
+          serverUri: base,
+          username: config.username,
+          appPassword: config.appPassword,
+        ),
+        prefix: config.folder,
+      );
     }
     final token = _accessToken.text.trim();
     if (token.isEmpty) throw const FormatException('Paste a provider OAuth access token.');
