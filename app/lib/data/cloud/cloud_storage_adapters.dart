@@ -100,8 +100,18 @@ class GoogleDriveObjectStore implements CloudObjectStore {
     final decoded = jsonDecode(response.body) as Map<String, dynamic>;
     final files = decoded['files'] as List? ?? const [];
     if (files.isEmpty) return null;
-    return Map<String, dynamic>.from(files.first as Map)
-      ..['etag'] = _header(response, 'etag');
+    final file = Map<String, dynamic>.from(files.first as Map);
+    final id = file['id']?.toString();
+    if (id == null) throw StateError('Google Drive returned a file without an ID.');
+    final metadata = await _send(
+      'GET',
+      Uri.parse('$_api/files/$id').replace(queryParameters: {'fields': 'id,name,version'}),
+    );
+    if (metadata.statusCode != 200) {
+      throw StateError('Google Drive metadata lookup failed (HTTP ${metadata.statusCode}).');
+    }
+    file['etag'] = _header(metadata, 'etag');
+    return file;
   }
 
   @override
@@ -292,7 +302,7 @@ class OneDriveObjectStore implements CloudObjectStore {
 
   final String accessToken;
   final http.Client _client;
-  static const _api = 'https://graph.microsoft.com/v1.0/me/drive/root';
+  static const _api = 'https://graph.microsoft.com/v1.0/me/drive/special/approot';
 
   String _encodedPath(String path) => path
       .split('/')
@@ -300,7 +310,7 @@ class OneDriveObjectStore implements CloudObjectStore {
       .map(Uri.encodeComponent)
       .join('/');
 
-  Uri _itemUri(String path) => Uri.parse('$_api:/Apps/Snotee/${_encodedPath(path)}:');
+  Uri _itemUri(String path) => Uri.parse('$_api:/${_encodedPath(path)}:');
 
   Future<http.Response> _send(String method, Uri uri,
       {Map<String, String> headers = const {}, List<int>? body}) async {
@@ -317,7 +327,7 @@ class OneDriveObjectStore implements CloudObjectStore {
   Future<void> _ensureFolders(String path) async {
     final parts = path.split('/').where((part) => part.isNotEmpty).toList();
     if (parts.length < 2) return;
-    var parent = '$_api:/Apps/Snotee:';
+    var parent = '$_api:';
     for (final part in parts.take(parts.length - 1)) {
       final uri = Uri.parse('$parent/children');
       final response = await _send(
