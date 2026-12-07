@@ -385,6 +385,8 @@ class NotebookTransferService {
         ? (decoded['notes'] as List).whereType<Map>().toList(growable: false)
         : const <Map>[];
     final preparedNotes = <({Map item, Map<String, Object?>? content})>[];
+    final previousAssetsByNoteId = <String, List<DocumentAsset>>{};
+
     for (final item in noteItems) {
       final rawContent = item['contentJson'];
       Map<String, Object?>? content;
@@ -398,6 +400,16 @@ class NotebookTransferService {
         content = rawContent.cast<String, Object?>();
       }
       preparedNotes.add((item: item, content: content));
+    }
+    if (preserveIds) {
+      final documents = FileDocumentRepository();
+      for (final prepared in preparedNotes) {
+        final id = prepared.item['id']?.toString();
+        if (id == null || id.isEmpty) continue;
+        if (await repository.get(id) != null) {
+          previousAssetsByNoteId[id] = await documents.listForNote(id);
+        }
+      }
     }
 
     final attachmentItems = decoded['attachments'] is List
@@ -631,6 +643,16 @@ class NotebookTransferService {
           pending.note.id,
           _remapAssetReferences(content, assetIdMap),
         );
+      }
+    }
+    // Delete superseded attachment blobs only after the replacement content
+    // and new attachment records have been committed successfully.
+    if (preserveIds) {
+      final documents = FileDocumentRepository();
+      for (final assets in previousAssetsByNoteId.values) {
+        for (final asset in assets) {
+          await documents.delete(asset);
+        }
       }
     }
     return imported;
