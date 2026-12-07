@@ -66,9 +66,9 @@ class CloudSyncCoordinator {
         storageKey: provider,
       ).sync(password: password);
       debugPrint(
-        '[Snotee][CloudSync] $reason: uploaded=\${report.uploaded}, '
-        'downloaded=\${report.downloaded}, conflicts=\${report.conflicts}, '
-        'unchanged=\${report.unchanged}',
+        '[Snotee][CloudSync] $reason: uploaded=${report.uploaded}, '
+        'downloaded=${report.downloaded}, conflicts=${report.conflicts}, '
+        'unchanged=${report.unchanged}',
       );
     } catch (error, stack) {
       debugPrint('[Snotee][CloudSync] Automatic sync paused: $error');
