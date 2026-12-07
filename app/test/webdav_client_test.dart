@@ -36,7 +36,7 @@ void main() {
       expect(captured.headers['depth'], '0');
       expect(
         captured.headers['authorization'],
-        'Basic \${base64Encode(utf8.encode('alice:secret-app-password'))}',
+        'Basic ${base64Encode(utf8.encode('alice:secret-app-password'))}',
       );
       await client.close();
     });
