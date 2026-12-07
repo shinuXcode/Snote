@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../data/local/note_repository.dart';
 import '../../data/local/notebook_transfer_service.dart';
+import 'cloud_storage_page.dart';
 
 /// Local encrypted notebook backup and restore controls.
 class LocalBackupsPage extends StatefulWidget {
@@ -100,7 +101,22 @@ class _LocalBackupsPageState extends State<LocalBackupsPage> {
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: colors.onSurfaceVariant),
               ),
-              const SizedBox(height: 28),
+              const SizedBox(height: 24),
+              Card(
+                child: ListTile(
+                  leading: const Icon(Icons.cloud_sync_outlined),
+                  title: const Text('Your Cloud Storage (BYOC)'),
+                  subtitle: const Text('Connect Nextcloud, ownCloud or a WebDAV server you control.'),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: _busy
+                      ? null
+                      : () => Navigator.push(
+                            context,
+                            MaterialPageRoute(builder: (_) => const CloudStoragePage()),
+                          ),
+                ),
+              ),
+              const SizedBox(height: 8),
               FilledButton.icon(
                 onPressed: _busy ? null : () => _run(restoring: false),
                 icon: const Icon(Icons.lock_rounded),
