@@ -160,6 +160,9 @@ class WebDavClient {
     final headers = <String, String>{
       'Content-Type': 'application/octet-stream',
       if (expectedRevision != null) 'If-Match': expectedRevision,
+      // RFC 4918 uses the WebDAV If header for entity-tag conditions. Some
+      // WebDAV servers ignore the HTTP If-Match header on PUT.
+      if (expectedRevision != null) 'If': '([$expectedRevision])',
       if (createOnly) 'If-None-Match': '*',
     };
     final response = await _send(
