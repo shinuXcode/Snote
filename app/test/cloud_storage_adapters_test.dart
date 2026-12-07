@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:snote/data/cloud/cloud_storage_adapters.dart';
+import 'package:snote/data/cloud/webdav_client.dart';
 
 String header(Map<String, String> headers, String name) => headers.entries
     .firstWhere((entry) => entry.key.toLowerCase() == name.toLowerCase())
@@ -11,6 +12,28 @@ String header(Map<String, String> headers, String name) => headers.entries
 
 void main() {
   group('Cloud storage adapters', () {
+    test('WebDAV adapter creates the configured prefix before writing sync files', () async {
+      final requests = <http.Request>[];
+      final client = WebDavClient(
+        serverUri: Uri.parse('https://cloud.example.test/remote.php/dav/files/user/'),
+        username: 'alice',
+        appPassword: 'app-password',
+        client: MockClient((request) async {
+          requests.add(request);
+          if (request.method == 'MKCOL') return http.Response('', 201);
+          if (request.method == 'PUT') return http.Response('', 201, headers: {'etag': '"webdav-1"'});
+          return http.Response('', 405);
+        }),
+      );
+      final store = WebDavObjectStore(client, prefix: 'Snotee');
+
+      await store.write('snotee-sync/manifest.json', [1, 2], createOnly: true);
+
+      expect(requests.map((request) => request.method).toList(), ['MKCOL', 'MKCOL', 'PUT']);
+      expect(requests.last.url.path, '/remote.php/dav/files/user/Snotee/snotee-sync/manifest.json');
+      await client.close();
+    });
+
     test('Google Drive reads an appDataFolder object and uses its ETag', () async {
       final requests = <http.Request>[];
       final store = GoogleDriveObjectStore(
