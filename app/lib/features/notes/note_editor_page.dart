@@ -233,6 +233,10 @@ class _NoteEditorPageState extends State<NoteEditorPage> with WidgetsBindingObse
     _prepare();
   }
 
+  void _onEditorSettingsChanged() {
+    if (mounted) setState(() {});
+  }
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.paused ||
@@ -1024,6 +1028,7 @@ class _NoteEditorPageState extends State<NoteEditorPage> with WidgetsBindingObse
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _settings.removeListener(_onEditorSettingsChanged);
     _viewportIslandTimer?.cancel();
     _snoteOpenNoteTabs.removeListener(_onOpenTabsChanged);
     _saveTimer?.cancel();
