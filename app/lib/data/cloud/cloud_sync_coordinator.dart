@@ -14,6 +14,7 @@ class CloudSyncCoordinator {
 
   final _tokens = CloudProviderTokenStore();
   bool _running = false;
+  bool _rerunRequested = false;
 
   Future<CloudObjectStore> _createStore(String provider) async {
     if (provider == 'webdav') {
@@ -53,7 +54,11 @@ class CloudSyncCoordinator {
   }
 
   Future<void> requestSync({String reason = 'local change'}) async {
-    if (_running || !SnoteSettings.instance.getBool('byocAutoSync')) return;
+    if (!SnoteSettings.instance.getBool('byocAutoSync')) return;
+    if (_running) {
+      _rerunRequested = true;
+      return;
+    }
     final password = await _tokens.readSyncPassword();
     if (password == null || password.isEmpty) return;
     _running = true;
@@ -76,6 +81,10 @@ class CloudSyncCoordinator {
     } finally {
       await _close(store);
       _running = false;
+      if (_rerunRequested) {
+        _rerunRequested = false;
+        await requestSync(reason: 'queued local changes');
+      }
     }
   }
 
