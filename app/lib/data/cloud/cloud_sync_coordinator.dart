@@ -20,21 +20,8 @@ class CloudSyncCoordinator {
     if (provider == 'webdav') {
       final config = await WebDavSettingsStore().read();
       if (config == null) throw StateError('Connect your WebDAV storage first.');
-      final base = Uri.parse(config.url);
-      final segments = <String>[
-        ...base.pathSegments.where((part) => part.isNotEmpty),
-        ...config.folder.split('/').where((part) => part.isNotEmpty),
-      ];
-      final root = base.replace(pathSegments: segments);
-      final client = WebDavSettingsStore().createClient(
-        WebDavConfiguration(
-          url: root.toString(),
-          username: config.username,
-          appPassword: config.appPassword,
-          folder: config.folder,
-        ),
-      );
-      return WebDavObjectStore(client);
+      final client = WebDavSettingsStore().createClient(config);
+      return WebDavObjectStore(client, prefix: config.folder);
     }
 
     final token = await _tokens.read(provider);
