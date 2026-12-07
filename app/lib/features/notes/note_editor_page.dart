@@ -35,6 +35,7 @@ import '../../canvas_engine/widgets/snote_canvas_controller.dart';
 import '../../core/security/note_lock_service.dart';
 import '../../core/settings/app_settings.dart';
 import '../../ui/snote_tool_glyph.dart';
+import '../../data/cloud/cloud_sync_coordinator.dart';
 import '../../data/local/file_document_repository.dart';
 import '../../data/local/note_repository.dart';
 import 'note_content_compatibility.dart';
@@ -243,6 +244,8 @@ class _NoteEditorPageState extends State<NoteEditorPage> with WidgetsBindingObse
         state == AppLifecycleState.inactive ||
         state == AppLifecycleState.detached) {
       unawaited(_flushSave());
+    } else if (state == AppLifecycleState.resumed) {
+      unawaited(CloudSyncCoordinator.instance.requestSync(reason: 'app resumed'));
     }
   }
 
@@ -816,6 +819,7 @@ class _NoteEditorPageState extends State<NoteEditorPage> with WidgetsBindingObse
       if (title.isNotEmpty && title != widget.note.title) {
         await _repo.rename(widget.note.id, title);
       }
+      unawaited(CloudSyncCoordinator.instance.requestSync(reason: 'note saved'));
     } finally {
       _saveInFlight = false;
       if (_savePending && mounted) {
