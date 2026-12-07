@@ -325,6 +325,42 @@ class OneDriveObjectStore implements CloudObjectStore {
   }
 
 
+  String? _header(http.Response response, String name) {
+    for (final entry in response.headers.entries) {
+      if (entry.key.toLowerCase() == name.toLowerCase()) return entry.value;
+    }
+    return null;
+  }
+
+  /// Graph /content returns a pre-authenticated download URL. Follow it
+  /// without forwarding the Graph bearer token to the CDN host.
+  Future<http.Response> _sendPreauthenticatedDownload(Uri uri) async {
+    var target = uri;
+    for (var attempt = 0; attempt < 4; attempt++) {
+      if (target.scheme != 'https') {
+        throw StateError('OneDrive returned a non-HTTPS download redirect.');
+      }
+      final request = http.Request('GET', target)..followRedirects = false;
+      final response = await http.Response.fromStream(
+        await _client.send(request).timeout(const Duration(seconds: 30)),
+      ).timeout(const Duration(seconds: 30));
+      if (response.statusCode != 301 &&
+          response.statusCode != 302 &&
+          response.statusCode != 303 &&
+          response.statusCode != 307 &&
+          response.statusCode != 308) {
+        return response;
+      }
+      final location = _header(response, 'location');
+      if (location == null || location.isEmpty) {
+        throw StateError('OneDrive download redirect did not include a Location header.');
+      }
+      target = target.resolve(location);
+    }
+    throw StateError('OneDrive returned too many download redirects.');
+  }
+
+
   @override
   Future<CloudObject?> read(String path) async {
     final metadata = await _send('GET', _itemUri(path));
@@ -333,7 +369,17 @@ class OneDriveObjectStore implements CloudObjectStore {
       throw StateError('OneDrive lookup failed (HTTP ${metadata.statusCode}).');
     }
     final item = jsonDecode(metadata.body) as Map<String, dynamic>;
-    final response = await _send('GET', Uri.parse('${_itemUri(path).toString()}/content'));
+    final contentUri = Uri.parse('${_itemUri(path).toString()}/content');
+    final initialDownload = await _send('GET', contentUri);
+    final response = initialDownload.statusCode == 301 ||
+            initialDownload.statusCode == 302 ||
+            initialDownload.statusCode == 303 ||
+            initialDownload.statusCode == 307 ||
+            initialDownload.statusCode == 308
+        ? await _sendPreauthenticatedDownload(
+            contentUri.resolve(_header(initialDownload, 'location') ?? ''),
+          )
+        : initialDownload;
     if (response.statusCode != 200) {
       throw StateError('OneDrive download failed (HTTP ${response.statusCode}).');
     }
