@@ -61,7 +61,7 @@ class WebDavClient {
       ..headers.addAll(headers);
     if (body != null) request.bodyBytes = body;
     final streamed = await _client.send(request).timeout(const Duration(seconds: 30));
-    return http.Response.fromStream(streamed);
+    return http.Response.fromStream(streamed).timeout(const Duration(seconds: 30));
   }
 
   Future<void> testConnection() async {
