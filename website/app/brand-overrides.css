@@ -171,6 +171,7 @@ body { background: var(--bg); color: var(--ink); }
 .goodnotes-faq-list details p { max-width:600px; margin:13px 35px 0 0; color:var(--muted); font-size:12px; line-height:1.8; }
 .goodnotes-final-cta { padding:82px 0; background:#dfe9d9; border-top:1px solid #d2dfca; }
 :root[data-theme="dark"] .goodnotes-final-cta { background:#263528; border-color:var(--line); }
+:root[data-theme="dark"] .goodnotes-final-cta h2 em { color:#c2d8b4; }
 .goodnotes-final-cta-inner { display:flex; align-items:center; justify-content:space-between; gap:40px; }.goodnotes-final-cta h2 { margin:18px 0 13px; font-size:clamp(48px,6vw,76px); line-height:.98; letter-spacing:-.08em; }.goodnotes-final-cta h2 em { font-family:'Playfair Display',Georgia,serif; font-weight:500; color:#5d7958; }.goodnotes-final-cta p { max-width:520px; color:var(--muted); font-size:13px; line-height:1.7; }
 .goodnotes-final-cta-inner>div:last-child { display:flex; flex-direction:column; gap:11px; min-width:205px; }
 @media(max-width:1000px) {
