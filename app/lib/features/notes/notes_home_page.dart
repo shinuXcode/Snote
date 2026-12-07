@@ -39,7 +39,7 @@ class NotesHomePage extends StatefulWidget {
   State<NotesHomePage> createState() => _NotesHomePageState();
 }
 
-class _NotesHomePageState extends State<NotesHomePage> {
+class _NotesHomePageState extends State<NotesHomePage> with WidgetsBindingObserver {
   static const int _databasePageSize = 100;
 
   final _notes = NoteRepository();
@@ -79,6 +79,7 @@ class _NotesHomePageState extends State<NotesHomePage> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _folderSort = SnoteSettings.instance.getString('folderSort');
     _search.addListener(_onSearchChanged);
     unawaited(_initializeIncomingShareListener());
@@ -1780,7 +1781,16 @@ class _NotesHomePageState extends State<NotesHomePage> {
   }
 
   @override
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(CloudSyncCoordinator.instance.requestSync(reason: 'notebook resumed'));
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _searchDebounce?.cancel();
     _search.removeListener(_onSearchChanged);
     _search.dispose();
