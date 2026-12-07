@@ -177,5 +177,15 @@ void main() {
       isTrue,
     );
     expect(jsonDecode((await repoB.get(noteA.id))!.contentJson!)['text'], 'concurrent edit from B');
+
+    // A local deletion must propagate as a tombstone and must not be
+    // resurrected by the remote-only import pass on later syncs.
+    await repoB.delete(noteA.id);
+    await engineB.sync(password: password);
+    SnoteDatabase.setDatabaseForTesting(deviceA);
+    await engineA.sync(password: password);
+    expect((await repoA.get(noteA.id))!.deletedAt, isNotNull);
+    await engineA.sync(password: password);
+    expect((await repoA.get(noteA.id))!.deletedAt, isNotNull);
   });
 }
