@@ -31,12 +31,16 @@ abstract interface class CloudObjectStore {
 }
 
 class WebDavObjectStore implements CloudObjectStore {
-  WebDavObjectStore(this.client);
+  WebDavObjectStore(this.client, {this.prefix = ''});
   final WebDavClient client;
+  final String prefix;
+
+  String _path(String path) =>
+      prefix.isEmpty ? path : '${prefix.split('/').where((part) => part.isNotEmpty).join('/')}/$path';
 
   @override
   Future<CloudObject?> read(String path) async {
-    final file = await client.readFile(path);
+    final file = await client.readFile(_path(path));
     if (file == null) return null;
     return CloudObject(bytes: file.bytes, revision: file.revision);
   }
@@ -48,7 +52,12 @@ class WebDavObjectStore implements CloudObjectStore {
     String? expectedRevision,
     bool createOnly = false,
   }) =>
-      client.writeFile(path, bytes, expectedRevision: expectedRevision, createOnly: createOnly);
+      client.writeFile(
+        _path(path),
+        bytes,
+        expectedRevision: expectedRevision,
+        createOnly: createOnly,
+      );
 }
 
 /// Google Drive appDataFolder adapter. Use an OAuth access token with the
