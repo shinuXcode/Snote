@@ -1,21 +1,25 @@
 # Snotee Flutter app
 
-Snotee is a local-only notebook. Notes, folders, settings and attachments stay on this device; the app has no account, login, signup, remote database or cloud-sync requirement.
+Snotee is a local-first notebook. Notes, folders, settings and attachments stay on this device unless you explicitly export or connect user-owned storage. There is no Snotee account, login, signup, remote database or Snotee-hosted cloud service.
 
 ## Run locally
 
-```sh
-flutter pub get
-flutter run
-```
+    flutter pub get
+    flutter run
 
 ## Supported targets
 
-Android, iOS, macOS, Windows, Linux and Web.
+Android, iOS, macOS, Windows, Linux and Web. Provider integration behavior can vary by platform; browser WebDAV access may be restricted by provider CORS policies.
 
 ## Storage
 
-The app uses its local SQLite database and platform-local file storage. Export notebooks regularly if you need a portable backup.
+The app uses local SQLite metadata and platform-local file storage. Use the encrypted notebook backup/restore flow to create portable copies.
+
+### BYOC WebDAV milestone
+
+Open Local Backups → Your Cloud Storage to connect a Nextcloud, ownCloud or compatible WebDAV server. Use a provider-generated app password and an HTTPS WebDAV URL. The app encrypts a notebook archive before upload.
+
+This release supports manual encrypted backup and restore only. Restore imports notes as copies; it is not an automatic multi-device sync or merge engine. See `../docs/byoc-storage.md` for setup, security notes and the synchronization roadmap.
 
 ## Release builds
 
