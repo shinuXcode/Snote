@@ -30,6 +30,7 @@ import '../updates/update_center_page.dart';
 import '../onboarding/welcome_guide_page.dart';
 import 'nextgen_editor_route.dart';
 import 'new_note_route.dart';
+import 'workspace_layout.dart';
 
 class NotesHomePage extends StatefulWidget {
   const NotesHomePage({super.key});
@@ -355,13 +356,13 @@ class _NotesHomePageState extends State<NotesHomePage> {
 
   List<LocalNote> get _filteredNotes => _noteList.where(_matchesSearch).toList();
 
-  // Large Android tablets must use the same full-screen editor navigation as
-  // phones. Embedding a second Scaffold in the split workspace caused the
-  // note editor to mount without its normal header/toolbox on some tablets.
-  // Keep split view for desktop-class platforms only and use this single
-  // decision everywhere so the layout and note-opening behavior cannot drift.
-  // The rebuilt editor always owns a dedicated full-screen route.
-  bool _usesSplitWorkspace(BuildContext context) => false;
+  /// Use the available window width, not the device's physical orientation.
+  /// This also responds correctly when Android enters split-screen mode.
+  bool _usesSplitWorkspace(BuildContext context) =>
+      usesSplitNoteWorkspace(
+        platform: defaultTargetPlatform,
+        width: MediaQuery.sizeOf(context).width,
+      );
 
   Future<void> _toggleNoteFavorite(LocalNote note) async {
     await _notes.setFavorite(note.id, !note.isFavorite);
@@ -493,9 +494,13 @@ class _NotesHomePageState extends State<NotesHomePage> {
 
       debugPrint('[Snotee][Navigation] persisted new note id=${note.id}');
       setState(() => _selected = note);
-      // Always open New Note in its own full-screen route. In particular,
-      // do not mount a just-created note inside the split-workspace editor:
-      // this isolates its lifecycle and constraints from the home layout.
+      // In a sufficiently wide window, keep the note in the adaptive
+      // master-detail workspace. Narrow windows still get the focused editor
+      // route so the canvas is never squeezed beside the notebook list.
+      if (_usesSplitWorkspace(context)) {
+        await _load();
+        return;
+      }
       debugPrint('[Snotee][Navigation] push dedicated new-note route noteId=${note.id}');
       await Navigator.of(context).push<void>(
         MaterialPageRoute<void>(
@@ -1526,6 +1531,19 @@ class _NotesHomePageState extends State<NotesHomePage> {
   }
 
   Widget _desktop() {
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final screenHeight = MediaQuery.sizeOf(context).height;
+    // Keep the navigation rail out of medium-width split windows. The
+    // hierarchy and editor panes retain useful minimum widths instead.
+    final showRail = screenWidth >= 1120;
+    final expandRail = screenWidth >= 1440 && !_sidebarCollapsed;
+    final hierarchyWidth = screenWidth < 900
+        ? 260.0
+        : screenWidth < 1120
+            ? 300.0
+            : screenWidth < 1360
+                ? 340.0
+                : 380.0;
     // The split workspace must never remain visually blank while the note
     // list contains visible notes. Restore a deterministic active note even
     // if selection was cleared by a folder/search refresh or route restoration.
@@ -1537,15 +1555,16 @@ class _NotesHomePageState extends State<NotesHomePage> {
 
     return Row(
       children: [
-        _SideRail(
-          expanded: !_sidebarCollapsed,
-          onToggle: () => setState(() => _sidebarCollapsed = !_sidebarCollapsed),
-          onSettings: () => unawaited(_openSettingsAndRefreshHome()),
-          onUpdates: _openUpdates,
-          onCovers: _openCoverLibrary,
-          favoritesSelected: _favoritesOnly,
-          onDestination: (destination) => unawaited(_openHomeDestination(destination)),
-        ),
+        if (showRail)
+          _SideRail(
+            expanded: expandRail,
+            onToggle: () => setState(() => _sidebarCollapsed = !_sidebarCollapsed),
+            onSettings: () => unawaited(_openSettingsAndRefreshHome()),
+            onUpdates: _openUpdates,
+            onCovers: _openCoverLibrary,
+            favoritesSelected: _favoritesOnly,
+            onDestination: (destination) => unawaited(_openHomeDestination(destination)),
+          ),
         Expanded(
           child: Column(
             children: [
@@ -1556,7 +1575,8 @@ class _NotesHomePageState extends State<NotesHomePage> {
                 onToggleSearch: () => setState(() { _searchVisible = !_searchVisible; if (!_searchVisible) _search.clear(); }),
                 onToggleView: () => setState(() => _gridView = !_gridView),
               ),
-              _beta79WelcomePanel(compact: true),
+              if (screenWidth >= 1120 && screenHeight >= 620)
+                _beta79WelcomePanel(compact: true),
               _Breadcrumbs(
                 items: _breadcrumbs,
                 onBack: _goBackFolder,
@@ -1573,7 +1593,7 @@ class _NotesHomePageState extends State<NotesHomePage> {
                 child: Row(
                   children: [
                     SizedBox(
-                      width: 380,
+                      width: hierarchyWidth,
                       child: _HierarchyPanel(
                         allFolders: _allFolders,
                         recentNotes: const <LocalNote>[],
