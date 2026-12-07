@@ -18,10 +18,127 @@ class SnoteToolGlyph extends StatelessWidget {
   final double size;
 
   @override
-  Widget build(BuildContext context) => CustomPaint(
+  Widget build(BuildContext context) {
+    // Keep the hand-drawn nib artwork for writing instruments, but use
+    // recognizable Material icons for actions, geometry and instruments.
+    if (tool.isPen ||
+        tool == CanvasTool.eraser ||
+        tool == CanvasTool.pixelEraser) {
+      return CustomPaint(
         size: Size.square(size),
         painter: _SnoteToolGlyphPainter(tool, color),
       );
+    }
+    return Icon(_iconForTool(tool), size: size, color: color);
+  }
+
+  IconData _iconForTool(CanvasTool tool) {
+    switch (tool) {
+      case CanvasTool.lasso:
+        return Icons.gesture_rounded;
+      case CanvasTool.fill:
+        return Icons.format_color_fill_rounded;
+      case CanvasTool.line:
+      case CanvasTool.dashedLine:
+      case CanvasTool.dottedLine:
+        return Icons.horizontal_rule_rounded;
+      case CanvasTool.arrow:
+      case CanvasTool.vectorArrow:
+      case CanvasTool.arrowUp:
+      case CanvasTool.arrowDown:
+      case CanvasTool.arrowLeft:
+      case CanvasTool.arrowRight:
+      case CanvasTool.doubleArrow:
+        return Icons.arrow_right_alt_rounded;
+      case CanvasTool.rectangle:
+      case CanvasTool.roundedRectangle:
+      case CanvasTool.matrixGrid:
+        return Icons.rectangle_outlined;
+      case CanvasTool.ellipse:
+      case CanvasTool.circle:
+      case CanvasTool.unitCircle:
+        return Icons.circle_outlined;
+      case CanvasTool.triangle:
+      case CanvasTool.pyramid:
+        return Icons.change_history_rounded;
+      case CanvasTool.diamond:
+        return Icons.diamond_outlined;
+      case CanvasTool.star:
+        return Icons.star_outline_rounded;
+      case CanvasTool.ruler:
+      case CanvasTool.dimensionLine:
+      case CanvasTool.divider:
+        return Icons.straighten_rounded;
+      case CanvasTool.compass:
+      case CanvasTool.protractor:
+      case CanvasTool.angle:
+        return Icons.explore_outlined;
+      case CanvasTool.cartesianPlane:
+      case CanvasTool.coordinateAxes:
+      case CanvasTool.coordinatePoint:
+        return Icons.grid_4x4_rounded;
+      case CanvasTool.parabola:
+      case CanvasTool.sineWave:
+      case CanvasTool.waveform:
+      case CanvasTool.linearGraph:
+      case CanvasTool.lineChart:
+      case CanvasTool.areaChart:
+      case CanvasTool.scatterPlot:
+        return Icons.show_chart_rounded;
+      case CanvasTool.histogram:
+      case CanvasTool.barChart:
+      case CanvasTool.pieChart:
+      case CanvasTool.stackedBarChart:
+      case CanvasTool.donutChart:
+        return Icons.bar_chart_rounded;
+      case CanvasTool.flowchartProcess:
+      case CanvasTool.flowchartDecision:
+      case CanvasTool.flowchartTerminator:
+      case CanvasTool.flowchartInputOutput:
+      case CanvasTool.flowchartDocument:
+      case CanvasTool.flowchartDatabase:
+      case CanvasTool.flowchartConnector:
+      case CanvasTool.flowchartPreparation:
+      case CanvasTool.flowchartManualInput:
+      case CanvasTool.flowchartDelay:
+      case CanvasTool.flowchartOffPage:
+      case CanvasTool.networkGraph:
+      case CanvasTool.networkNode:
+      case CanvasTool.networkLink:
+        return Icons.account_tree_rounded;
+      case CanvasTool.tableGrid:
+        return Icons.table_chart_rounded;
+      case CanvasTool.checklist:
+        return Icons.checklist_rounded;
+      case CanvasTool.timeline:
+        return Icons.timeline_rounded;
+      case CanvasTool.stopwatch:
+        return Icons.timer_outlined;
+      case CanvasTool.thermometer:
+        return Icons.device_thermostat_rounded;
+      case CanvasTool.gear:
+      case CanvasTool.gearTrain:
+        return Icons.settings_rounded;
+      case CanvasTool.magnet:
+      case CanvasTool.atom:
+      case CanvasTool.molecule:
+      case CanvasTool.benzeneRing:
+      case CanvasTool.beaker:
+      case CanvasTool.testTube:
+      case CanvasTool.conicalFlask:
+      case CanvasTool.orbital:
+      case CanvasTool.animalCell:
+      case CanvasTool.plantCell:
+      case CanvasTool.dnaHelix:
+      case CanvasTool.neuron:
+      case CanvasTool.microscope:
+        return Icons.science_rounded;
+      case CanvasTool.sticker:
+        return Icons.sticky_note_2_outlined;
+      default:
+        return tool.isShape ? Icons.category_outlined : Icons.build_outlined;
+    }
+  }
 }
 
 class _SnoteToolGlyphPainter extends CustomPainter {
