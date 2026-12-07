@@ -73,10 +73,13 @@ class NoteRepository {
     String title = 'Untitled note',
     String? folderId,
     String noteType = 'handwriting',
+    String? id,
+    int? createdAt,
+    int? updatedAt,
   }) async {
     final now = DateTime.now().millisecondsSinceEpoch;
     final note = LocalNote(
-      id: _uuid.v4(),
+      id: id ?? _uuid.v4(),
       title: title.trim().isEmpty ? 'Untitled note' : title.trim(),
       folderId: folderId,
       noteType: noteType,
