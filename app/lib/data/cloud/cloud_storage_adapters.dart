@@ -179,7 +179,10 @@ class GoogleDriveObjectStore implements CloudObjectStore {
     final response = await _send(
       'POST',
       Uri.parse('$_uploadApi/files').replace(queryParameters: {'uploadType': 'multipart', 'fields': 'id,name,version'}),
-      headers: {'Content-Type': 'multipart/related; boundary=$boundary'},
+      headers: {
+        'Content-Type': 'multipart/related; boundary=$boundary',
+        if (createOnly) 'If-None-Match': '*',
+      },
       body: body,
     );
     if (response.statusCode != 200 && response.statusCode != 201) {
