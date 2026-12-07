@@ -410,4 +410,21 @@ class CloudProviderTokenStore {
 
   Future<void> clear(String provider) =>
       _storage.delete(key: 'byoc.token.$provider');
+
+  Future<void> saveProvider(String provider) =>
+      _storage.write(key: 'byoc.provider', value: provider);
+
+  Future<String> readProvider() async =>
+      await _storage.read(key: 'byoc.provider') ?? 'webdav';
+
+  Future<void> clearProvider() => _storage.delete(key: 'byoc.provider');
+
+  Future<void> saveSyncPassword(String password) =>
+      _storage.write(key: 'byoc.sync.password', value: password);
+
+  Future<String?> readSyncPassword() =>
+      _storage.read(key: 'byoc.sync.password');
+
+  Future<void> clearSyncPassword() =>
+      _storage.delete(key: 'byoc.sync.password');
 }
