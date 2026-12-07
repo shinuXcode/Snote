@@ -1,0 +1,122 @@
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:snote/data/cloud/cloud_storage_adapters.dart';
+
+void main() {
+  group('Cloud storage adapters', () {
+    test('Google Drive reads an appDataFolder object and uses its ETag', () async {
+      final requests = <http.Request>[];
+      final store = GoogleDriveObjectStore(
+        accessToken: 'test-token',
+        client: MockClient((request) async {
+          requests.add(request);
+          if (request.url.path.endsWith('/files') && request.url.queryParameters['q'] != null) {
+            return http.Response(
+              jsonEncode({'files': [{'id': 'drive-file-1', 'name': 'test'}]}),
+              200,
+            );
+          }
+          if (request.url.path.endsWith('/files/drive-file-1') &&
+              request.url.queryParameters['alt'] == null) {
+            return http.Response('{"id":"drive-file-1","version":"4"}', 200,
+                headers: {'etag': '"drive-etag-4"'});
+          }
+          if (request.url.path.endsWith('/files/drive-file-1') &&
+              request.url.queryParameters['alt'] == 'media') {
+            return http.Response.bytes([1, 2, 3], 200,
+                headers: {'etag': '"drive-etag-4"'});
+          }
+          return http.Response('unexpected request', 500);
+        }),
+      );
+
+      final object = await store.read('snotee-sync/manifest.json');
+
+      expect(object, isNotNull);
+      expect(object!.bytes, [1, 2, 3]);
+      expect(object.revision, '"drive-etag-4"');
+      expect(requests.first.headers['authorization'], 'Bearer test-token');
+      await store.close();
+    });
+
+    test('Dropbox creates its app-folder path and uses add mode for immutable files', () async {
+      final requests = <http.Request>[];
+      final store = DropboxObjectStore(
+        accessToken: 'dropbox-token',
+        client: MockClient((request) async {
+          requests.add(request);
+          if (request.url.path.endsWith('/files/create_folder_v2')) {
+            return http.Response('{"metadata":{"name":"folder"}}', 200);
+          }
+          if (request.url.path.endsWith('/files/upload')) {
+            return http.Response('{"rev":"rev-1"}', 200);
+          }
+          return http.Response('unexpected request', 500);
+        }),
+      );
+
+      final revision = await store.write(
+        'snotee-sync/snapshots/device/note/hash.snote',
+        [4, 5, 6],
+        createOnly: true,
+      );
+
+      expect(revision, 'rev-1');
+      final upload = requests.last;
+      final args = jsonDecode(upload.headers['dropbox-api-arg']!) as Map;
+      expect(args['mode'], {'.tag': 'add'});
+      expect(args['strict_conflict'], true);
+      expect(args['path'], '/Snotee/snotee-sync/snapshots/device/note/hash.snote');
+      expect(requests.where((request) => request.url.path.endsWith('/files/create_folder_v2')).length, 4);
+      await store.close();
+    });
+
+    test('OneDrive writes to app root with create-only protection', () async {
+      late http.Request captured;
+      final store = OneDriveObjectStore(
+        accessToken: 'graph-token',
+        client: MockClient((request) async {
+          captured = request;
+          return http.Response('{"eTag":"graph-etag-1"}', 201);
+        }),
+      );
+
+      final revision = await store.write(
+        'snotee-sync/manifest.json',
+        [7, 8, 9],
+        createOnly: true,
+      );
+
+      expect(revision, 'graph-etag-1');
+      expect(captured.method, 'PUT');
+      expect(captured.url.toString(), contains('/drive/special/approot:/snotee_'));
+      expect(captured.headers['if-none-match'], '*');
+      expect(captured.headers['authorization'], 'Bearer graph-token');
+      await store.close();
+    });
+
+    test('OneDrive reads metadata revision and then content', () async {
+      var contentRequested = false;
+      final store = OneDriveObjectStore(
+        accessToken: 'graph-token',
+        client: MockClient((request) async {
+          if (request.url.path.endsWith('/content')) {
+            contentRequested = true;
+            return http.Response.bytes([10, 11], 200);
+          }
+          return http.Response('{"eTag":"graph-etag-2"}', 200);
+        }),
+      );
+
+      final object = await store.read('snotee-sync/manifest.json');
+
+      expect(contentRequested, true);
+      expect(object!.revision, 'graph-etag-2');
+      expect(object.bytes, [10, 11]);
+      await store.close();
+    });
+  });
+}
