@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 import Icon from "./Icon";
 import NotebookPlayground from "./NotebookPlayground";
 
@@ -7,8 +8,8 @@ const features = [
   ["flow", "PDF reading & annotation", "Bring study material and reference documents into your workflow. Read, mark up, and keep related notes together."],
   ["organize", "Notebooks that stay yours", "Create and organize notes locally. Keep your work available without depending on a Snotee-hosted account or always-on connection."],
   ["open", "Open source, by design", "Snotee is developed in public. Inspect the code, follow releases, report issues, and help shape the product."],
-  ["layers", "Flexible pages & tools", "Use page layouts, rich text, shapes, images, and other editor tools where supported by your installed release."],
-  ["shield", "Portable by choice", "Use the documented encrypted .snote backup workflow to move work between devices. Keep independent copies and verify restores."]
+  ["cube", "Flexible pages & tools", "Use page layouts, rich text, shapes, images, and other editor tools where supported by your installed release."],
+  ["lock", "Portable by choice", "Use the documented encrypted .snote backup workflow to move work between devices. Keep independent copies and verify restores."]
 ] as const;
 
 const workflows = [
@@ -41,7 +42,7 @@ function WorkspacePreview() {
   </div>;
 }
 
-function SectionLabel({ children }: { children: React.ReactNode }) {
+function SectionLabel({ children }: { children: ReactNode }) {
   return <span className="eyebrow"><i />{children}</span>;
 }
 
