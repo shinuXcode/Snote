@@ -5,6 +5,7 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../local/file_document_repository.dart';
+import '../local/folder_repository.dart';
 import '../local/note_repository.dart';
 import '../local/notebook_transfer_service.dart';
 import 'cloud_storage_adapters.dart';
@@ -125,10 +126,29 @@ class CloudSyncEngine {
         'sha256': sha256.convert(bytes).toString(),
       });
     }
+    final folderChain = <Map<String, Object?>>[];
+    final folderRepository = FolderRepository();
+    final visitedFolders = <String>{};
+    var parentFolderId = note.folderId;
+    while (parentFolderId != null && visitedFolders.add(parentFolderId)) {
+      final folder = await folderRepository.get(parentFolderId);
+      if (folder == null) break;
+      folderChain.add({
+        'id': folder.id,
+        'parentId': folder.parentId,
+        'name': folder.name,
+        'colorValue': folder.colorValue,
+        'iconKey': folder.iconKey,
+        'sortOrder': folder.sortOrder,
+        'isFavorite': folder.isFavorite,
+      });
+      parentFolderId = folder.parentId;
+    }
     final canonical = jsonEncode({
       'id': note.id,
       'title': note.title,
       'folderId': note.folderId,
+      'folderChain': folderChain,
       'noteType': note.noteType,
       'createdAt': note.createdAt,
       'updatedAt': note.updatedAt,
