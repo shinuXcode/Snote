@@ -222,6 +222,10 @@ class CloudSyncEngine {
       final localHash = await _hashNote(note);
       final entry = _entry(remoteNotes, note.id);
       final remoteHead = _head(entry);
+      if (remoteHead['deleted'] == true) {
+        // Deletion resolution is handled in the tombstone pass below.
+        continue;
+      }
       if (remoteHead.isEmpty) {
         final head = await _uploadSnapshot(note: note, hash: localHash, deviceId: deviceId, password: password);
         _appendVersion(entry, head);
