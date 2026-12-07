@@ -80,6 +80,9 @@ class _NotesHomePageState extends State<NotesHomePage> {
   void initState() {
     super.initState();
     _folderSort = SnoteSettings.instance.getString('folderSort');
+    _gridView = SnoteSettings.instance.getBool('notebookGridView');
+    _sidebarCollapsed =
+        SnoteSettings.instance.getBool('notebookSidebarCollapsed');
     _search.addListener(_onSearchChanged);
     unawaited(_initializeIncomingShareListener());
     unawaited(_load());
@@ -363,6 +366,18 @@ class _NotesHomePageState extends State<NotesHomePage> {
         platform: defaultTargetPlatform,
         width: MediaQuery.sizeOf(context).width,
       );
+
+  void _toggleGridView() {
+    final next = !_gridView;
+    setState(() => _gridView = next);
+    unawaited(SnoteSettings.instance.setBool('notebookGridView', next));
+  }
+
+  void _toggleSidebar() {
+    final next = !_sidebarCollapsed;
+    setState(() => _sidebarCollapsed = next);
+    unawaited(SnoteSettings.instance.setBool('notebookSidebarCollapsed', next));
+  }
 
   Future<void> _toggleNoteFavorite(LocalNote note) async {
     await _notes.setFavorite(note.id, !note.isFavorite);
@@ -1576,7 +1591,7 @@ class _NotesHomePageState extends State<NotesHomePage> {
         if (showRail)
           _SideRail(
             expanded: expandRail,
-            onToggle: () => setState(() => _sidebarCollapsed = !_sidebarCollapsed),
+            onToggle: _toggleSidebar,
             onSettings: () => unawaited(_openSettingsAndRefreshHome()),
             onUpdates: _openUpdates,
             onCovers: _openCoverLibrary,
@@ -1591,7 +1606,7 @@ class _NotesHomePageState extends State<NotesHomePage> {
                 gridView: _gridView,
                 searchVisible: _searchVisible,
                 onToggleSearch: () => setState(() { _searchVisible = !_searchVisible; if (!_searchVisible) _search.clear(); }),
-                onToggleView: () => setState(() => _gridView = !_gridView),
+                onToggleView: _toggleGridView,
               ),
               if (screenWidth >= 1120 && screenHeight >= 620)
                 _beta79WelcomePanel(compact: true),
@@ -1625,7 +1640,7 @@ class _NotesHomePageState extends State<NotesHomePage> {
                         // available without relying on hover-only controls.
                         compact: screenWidth < 1120,
                         gridView: _gridView,
-                        onToggleView: () => setState(() => _gridView = !_gridView),
+                        onToggleView: _toggleGridView,
                         onOpenTreeFolder: _openTreeFolder,
                         onMoveFolder: _moveFolder,
                         onCustomizeFolder: _customizeFolder,
@@ -2227,7 +2242,7 @@ class _HierarchyPanel extends StatelessWidget {
               ],
             ),
           )
-        else if (compact) ...[
+        else if (compact && gridView) ...[
           if (visibleFolders.isEmpty)
             Padding(
               padding: const EdgeInsets.fromLTRB(4, 14, 4, 10),
