@@ -2174,7 +2174,9 @@ class _HierarchyPanel extends StatelessWidget {
     // Compact cards scale with the current window width rather than assuming
     // a single phone size; the editor split view uses its own wider tree pane.
     final compactCardWidth =
-        ((MediaQuery.sizeOf(context).width - 36) / 2).clamp(132.0, 190.0);
+        ((MediaQuery.sizeOf(context).width - 36) / 2)
+            .clamp(132.0, 190.0)
+            .toDouble();
 
     return ListView(
       padding: EdgeInsets.fromLTRB(compact ? 12 : 14, 4, compact ? 12 : 14, 110),
