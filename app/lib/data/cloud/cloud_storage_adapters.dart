@@ -185,6 +185,9 @@ class GoogleDriveObjectStore implements CloudObjectStore {
       },
       body: body,
     );
+    if (response.statusCode == 409 || response.statusCode == 412) {
+      throw const CloudRevisionConflict();
+    }
     if (response.statusCode != 200 && response.statusCode != 201) {
       throw StateError('Google Drive create failed (HTTP ${response.statusCode}).');
     }
