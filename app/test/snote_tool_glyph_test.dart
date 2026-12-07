@@ -33,5 +33,38 @@ void main() {
     );
 
     expect(find.byType(SnoteToolGlyph), findsNWidgets(tools.length));
+    expect(find.byType(CustomPaint), findsNWidgets(tools.length));
+  });
+
+  testWidgets('shape and action tools use recognizable Material icons', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: Wrap(
+            children: [
+              SnoteToolGlyph(
+                tool: CanvasTool.lasso,
+                color: Colors.black,
+                size: 24,
+              ),
+              SnoteToolGlyph(
+                tool: CanvasTool.rectangle,
+                color: Colors.black,
+                size: 24,
+              ),
+              SnoteToolGlyph(
+                tool: CanvasTool.ruler,
+                color: Colors.black,
+                size: 24,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    expect(find.byIcon(Icons.gesture_rounded), findsOneWidget);
+    expect(find.byIcon(Icons.rectangle_outlined), findsOneWidget);
+    expect(find.byIcon(Icons.straighten_rounded), findsOneWidget);
   });
 }
