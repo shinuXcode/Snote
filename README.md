@@ -10,7 +10,9 @@ Open-source, offline-first handwriting and rich-text notes for Android, iOS, Win
 - `website/` — multipage product showcase and downloads
 - `.github/workflows/` — CI, beta and release automation
 - `docs/byoc-storage.md` — Bring Your Own Cloud architecture and setup
-- `CONTRIBUTING.md` — contribution and security-reporting guidance
+- `CONTRIBUTING.md` — contribution guidance
+- `SECURITY.md` — private vulnerability reporting
+- `docs/privacy.md` — data handling and privacy model
 
 ## Privacy and storage
 
