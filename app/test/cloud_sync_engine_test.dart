@@ -1,7 +1,9 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -51,9 +53,9 @@ class _MemoryCloudStore implements CloudObjectStore {
   }
 }
 
-Future<Database> _newDatabase() {
+Future<Database> _newDatabase(String path) {
   return databaseFactoryFfi.openDatabase(
-    inMemoryDatabasePath,
+    path,
     options: OpenDatabaseOptions(
       version: databaseVersion,
       onCreate: (db, version) async {
@@ -73,6 +75,8 @@ void main() {
 
   late Database deviceA;
   late Database deviceB;
+  late Directory deviceADirectory;
+  late Directory deviceBDirectory;
   late _MemoryCloudStore cloud;
 
   setUpAll(() {
@@ -81,8 +85,10 @@ void main() {
   });
 
   setUp(() async {
-    deviceA = await _newDatabase();
-    deviceB = await _newDatabase();
+    deviceADirectory = await Directory.systemTemp.createTemp('snote-device-a-');
+    deviceBDirectory = await Directory.systemTemp.createTemp('snote-device-b-');
+    deviceA = await _newDatabase(p.join(deviceADirectory.path, 'notes.db'));
+    deviceB = await _newDatabase(p.join(deviceBDirectory.path, 'notes.db'));
     cloud = _MemoryCloudStore();
   });
 
@@ -90,6 +96,8 @@ void main() {
     await SnoteDatabase.resetForTesting();
     if (deviceA.isOpen) await deviceA.close();
     if (deviceB.isOpen) await deviceB.close();
+    if (await deviceADirectory.exists()) await deviceADirectory.delete(recursive: true);
+    if (await deviceBDirectory.exists()) await deviceBDirectory.delete(recursive: true);
   });
 
   test('two independent devices sync notes and preserve simultaneous edits', () async {
