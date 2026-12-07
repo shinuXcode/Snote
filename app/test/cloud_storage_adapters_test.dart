@@ -102,6 +102,37 @@ void main() {
       await store.close();
     });
 
+    test('OneDrive follows preauthenticated download redirects without forwarding bearer tokens', () async {
+      final requests = <http.Request>[];
+      final store = OneDriveObjectStore(
+        accessToken: 'graph-token',
+        client: MockClient((request) async {
+          requests.add(request);
+          if (request.url.host == 'graph.microsoft.com' &&
+              request.url.path.endsWith('/content')) {
+            return http.Response('', 302, headers: {
+              'location': 'https://download.example.test/preauthenticated-object',
+            });
+          }
+          if (request.url.host == 'download.example.test') {
+            return http.Response.bytes([21, 22, 23], 200);
+          }
+          return http.Response('{"eTag":"graph-etag-redirect"}', 200);
+        }),
+      );
+
+      final object = await store.read('snotee-sync/manifest.json');
+
+      expect(object!.bytes, [21, 22, 23]);
+      expect(object.revision, 'graph-etag-redirect');
+      expect(header(requests[1].headers, 'Authorization'), 'Bearer graph-token');
+      expect(
+        requests[2].headers.keys.any((key) => key.toLowerCase() == 'authorization'),
+        isFalse,
+      );
+      await store.close();
+    });
+
     test('OneDrive reads metadata revision and then content', () async {
       var contentRequested = false;
       final store = OneDriveObjectStore(
