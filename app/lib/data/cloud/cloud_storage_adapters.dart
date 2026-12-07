@@ -110,7 +110,7 @@ class GoogleDriveObjectStore implements CloudObjectStore {
     final files = decoded['files'] as List? ?? const [];
     if (files.isEmpty) return null;
     if (files.length > 1) {
-      throw StateError('Google Drive contains duplicate Snotee objects for this path. Resolve the duplicate files before syncing.');
+      throw StateError('Google Drive contains duplicate Snotee objects for this path. Sync is paused to avoid hiding either manifest; merge or remove the duplicate objects in the appDataFolder, then retry.');
     }
     final file = Map<String, dynamic>.from(files.first as Map);
     final id = file['id']?.toString();
