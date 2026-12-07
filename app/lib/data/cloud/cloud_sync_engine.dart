@@ -9,6 +9,38 @@ import '../local/note_repository.dart';
 import '../local/notebook_transfer_service.dart';
 import 'cloud_storage_adapters.dart';
 
+abstract interface class CloudSyncSecretStore {
+  Future<String?> read(String key);
+  Future<void> write(String key, String value);
+}
+
+class FlutterCloudSyncSecretStore implements CloudSyncSecretStore {
+  FlutterCloudSyncSecretStore([FlutterSecureStorage? storage])
+      : _storage = storage ?? const FlutterSecureStorage();
+
+  final FlutterSecureStorage _storage;
+
+  @override
+  Future<String?> read(String key) => _storage.read(key: key);
+
+  @override
+  Future<void> write(String key, String value) =>
+      _storage.write(key: key, value: value);
+}
+
+/// In-memory implementation for deterministic multi-device sync tests.
+class MemoryCloudSyncSecretStore implements CloudSyncSecretStore {
+  final Map<String, String> values = <String, String>{};
+
+  @override
+  Future<String?> read(String key) async => values[key];
+
+  @override
+  Future<void> write(String key, String value) async {
+    values[key] = value;
+  }
+}
+
 class CloudSyncReport {
   const CloudSyncReport({
     required this.uploaded,
@@ -36,17 +68,18 @@ class CloudSyncEngine {
     NotebookTransferService? transfer,
     FileDocumentRepository? documents,
     FlutterSecureStorage? secureStorage,
+    CloudSyncSecretStore? secretStore,
     this.storageKey = 'default',
   })  : _notes = notes ?? NoteRepository(),
         _transfer = transfer ?? NotebookTransferService(notes ?? NoteRepository()),
         _documents = documents ?? FileDocumentRepository(),
-        _secure = secureStorage ?? const FlutterSecureStorage();
+        _secrets = secretStore ?? FlutterCloudSyncSecretStore(secureStorage);
 
   final CloudObjectStore store;
   final NoteRepository _notes;
   final NotebookTransferService _transfer;
   final FileDocumentRepository _documents;
-  final FlutterSecureStorage _secure;
+  final CloudSyncSecretStore _secrets;
   final String storageKey;
 
   String get _manifestPath => 'snotee-sync/manifest.json';
@@ -54,15 +87,15 @@ class CloudSyncEngine {
   String get _deviceKey => 'byoc.sync.$storageKey.device_id';
 
   Future<String> _deviceId() async {
-    final current = await _secure.read(key: _deviceKey);
+    final current = await _secrets.read(_deviceKey);
     if (current != null && current.isNotEmpty) return current;
     final generated = '${DateTime.now().microsecondsSinceEpoch}-${sha256.convert(utf8.encode(DateTime.now().toIso8601String())).toString().substring(0, 12)}';
-    await _secure.write(key: _deviceKey, value: generated);
+    await _secrets.write(_deviceKey, generated);
     return generated;
   }
 
   Future<Map<String, String>> _readBaselines() async {
-    final raw = await _secure.read(key: _baselineKey);
+    final raw = await _secrets.read(_baselineKey);
     if (raw == null || raw.isEmpty) return <String, String>{};
     try {
       final decoded = jsonDecode(raw);
@@ -74,7 +107,7 @@ class CloudSyncEngine {
   }
 
   Future<void> _writeBaselines(Map<String, String> values) =>
-      _secure.write(key: _baselineKey, value: jsonEncode(values));
+      _secrets.write(_baselineKey, jsonEncode(values));
 
   Future<String> _hashNote(LocalNote note) async {
     var content = note.contentJson ?? '';
