@@ -176,6 +176,18 @@ class _SettingsPageState extends State<SettingsPage> {
           unit: 'px',
         ),
         ListTile(
+          leading: const Icon(Icons.aspect_ratio_rounded),
+          title: const Text('Reset toolbox and showcase sizes'),
+          subtitle: const Text('Restore the default toolbox length, breadth and pen showcase dimensions.'),
+          trailing: const Icon(Icons.restart_alt_rounded),
+          onTap: () async {
+            await _settings.setDouble('editorV2ToolbarLength', 360);
+            await _settings.setDouble('editorV2ToolbarThickness', 34);
+            await _settings.setDouble('toolShowcaseWidth', 230);
+            await _settings.setDouble('toolShowcaseHeight', 300);
+          },
+        ),
+        ListTile(
           leading: const Icon(Icons.space_dashboard_outlined),
           title: const Text('Reset toolbox spacing'),
           subtitle: const Text('Remove outer margin and inner padding around tools.'),
