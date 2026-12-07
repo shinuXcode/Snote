@@ -14,8 +14,11 @@ class WebDavClient {
     required this.appPassword,
     http.Client? client,
   }) : _client = client ?? http.Client() {
-    if (serverUri.scheme != 'https' && !_isLoopback(serverUri.host)) {
+    if (serverUri.scheme != 'https' && !(serverUri.scheme == 'http' && _isLoopback(serverUri.host))) {
       throw ArgumentError('WebDAV requires HTTPS except for localhost testing.');
+    }
+    if (serverUri.query.isNotEmpty || serverUri.fragment.isNotEmpty) {
+      throw ArgumentError('Do not include a query or fragment in the WebDAV server URL.');
     }
     if (serverUri.userInfo.isNotEmpty) {
       throw ArgumentError('Do not put WebDAV credentials in the server URL.');
@@ -35,7 +38,7 @@ class WebDavClient {
 
   Map<String, String> get _headers => <String, String>{
         'Authorization':
-            'Basic \${base64Encode(utf8.encode('$username:$appPassword'))}',
+            'Basic ${base64Encode(utf8.encode('$username:$appPassword'))}',
       };
 
   Uri _resource(String relativePath) {
@@ -53,10 +56,11 @@ class WebDavClient {
     List<int>? body,
   }) async {
     final request = http.Request(method, uri)
+      ..followRedirects = false
       ..headers.addAll(_headers)
       ..headers.addAll(headers);
     if (body != null) request.bodyBytes = body;
-    final streamed = await _client.send(request);
+    final streamed = await _client.send(request).timeout(const Duration(seconds: 30));
     return http.Response.fromStream(streamed);
   }
 
@@ -76,7 +80,7 @@ class WebDavClient {
     );
     if (response.statusCode != 207 && response.statusCode != 200) {
       throw WebDavException(
-        'WebDAV connection failed (HTTP \${response.statusCode}). '
+        'WebDAV connection failed (HTTP ${response.statusCode}). '
         'Check the server URL, username and app password.',
         response.statusCode,
       );
@@ -90,11 +94,9 @@ class WebDavClient {
       current = current.isEmpty ? part : '$current/$part';
       final response = await _send('MKCOL', _resource(current));
       if (response.statusCode != 201 &&
-          response.statusCode != 405 &&
-          response.statusCode != 301 &&
-          response.statusCode != 302) {
+          response.statusCode != 405) {
         throw WebDavException(
-          'Could not create the Snotee cloud folder (HTTP \${response.statusCode}).',
+          'Could not create the Snotee cloud folder (HTTP ${response.statusCode}).',
           response.statusCode,
         );
       }
@@ -120,7 +122,7 @@ class WebDavClient {
         response.statusCode != 201 &&
         response.statusCode != 204) {
       throw WebDavException(
-        'Upload failed (HTTP \${response.statusCode}). Check the provider quota and folder permissions.',
+        'Upload failed (HTTP ${response.statusCode}). Check the provider quota and folder permissions.',
         response.statusCode,
       );
     }
@@ -135,7 +137,7 @@ class WebDavClient {
       throw WebDavException(
         response.statusCode == 404
             ? 'No Snotee backup exists in this cloud folder yet.'
-            : 'Download failed (HTTP \${response.statusCode}).',
+            : 'Download failed (HTTP ${response.statusCode}).',
         response.statusCode,
       );
     }
