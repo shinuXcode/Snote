@@ -160,8 +160,19 @@ class _CloudStoragePageState extends State<CloudStoragePage> {
             _status = 'Imported $count note(s) as copies. Existing local notes were not overwritten.');
       } else {
         final bytes = await transfer.exportEncryptedArchiveBytes(password: vaultPassword);
+        // Preserve the previous remote snapshot before replacing the current one.
+        try {
+          final previous = await client.download(remotePath);
+          final historyPath = config.folder +
+              '/history/snotee-vault-' +
+              DateTime.now().toUtc().microsecondsSinceEpoch.toString() +
+              '.snote';
+          await client.upload(historyPath, previous);
+        } on WebDavException catch (error) {
+          if (error.statusCode != 404) rethrow;
+        }
         await client.upload(remotePath, bytes);
-        if (mounted) setState(() => _status = 'Encrypted notebook backup uploaded successfully.');
+        if (mounted) setState(() => _status = 'Encrypted notebook backup uploaded. The previous cloud snapshot was preserved when one existed.');
       }
     } catch (error) {
       if (mounted) setState(() => _status = error.toString());
