@@ -9,6 +9,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'package:snote/data/cloud/cloud_sync_engine.dart';
 import 'package:snote/data/local/database.dart';
+import 'package:snote/data/local/folder_repository.dart';
 import 'package:snote/data/local/note_repository.dart';
 import 'package:snote/data/local/notebook_transfer_service.dart';
 import 'package:snote/data/local/schema.dart';
@@ -108,7 +109,8 @@ void main() {
     const password = 'shared-vault-password';
 
     SnoteDatabase.setDatabaseForTesting(deviceA);
-    final noteA = await repoA.create(title: 'Shared notebook');
+    final folderA = await FolderRepository().create(name: 'Science');
+    final noteA = await repoA.create(title: 'Shared notebook', folderId: folderA.id);
     await repoA.saveContent(noteA.id, {
       'version': 5,
       'pages': <Map<String, Object?>>[],
@@ -154,6 +156,15 @@ void main() {
     final updatedA = await repoA.get(noteA.id);
     expect(jsonDecode(updatedA!.contentJson!)['text'], 'updated on device B');
 
+    // Folder metadata is part of the sync fingerprint and is carried by
+    // note snapshots, even when the note's own content was not edited.
+    await FolderRepository().rename(folderA.id, 'Science - Updated');
+    await engineA.sync(password: password);
+    SnoteDatabase.setDatabaseForTesting(deviceB);
+    await engineB.sync(password: password);
+    expect((await FolderRepository().get(folderA.id))!.name, 'Science - Updated');
+
+    SnoteDatabase.setDatabaseForTesting(deviceA);
     await repoA.saveContent(noteA.id, {
       'version': 5,
       'pages': <Map<String, Object?>>[],
