@@ -1722,16 +1722,33 @@ class _NotesHomePageState extends State<NotesHomePage> {
               const SnoteLogo(size: 40),
               const Spacer(),
               IconButton(onPressed: () => setState(() { _searchVisible = !_searchVisible; if (!_searchVisible) _search.clear(); }), tooltip: 'Search notes', icon: const Icon(Icons.search_rounded)),
-              IconButton(
-                onPressed: _openUpdates,
-                tooltip: 'Updates and notifications',
-                icon: const Icon(Icons.notifications_none_rounded),
-              ),
-              IconButton(
-                onPressed: _openCoverLibrary,
-                tooltip: 'Cover library',
-                icon: const Icon(Icons.collections_bookmark_outlined),
-              ),
+              if (MediaQuery.sizeOf(context).width >= 360) ...[
+                IconButton(
+                  onPressed: _openUpdates,
+                  tooltip: 'Updates and notifications',
+                  icon: const Icon(Icons.notifications_none_rounded),
+                ),
+                IconButton(
+                  onPressed: _openCoverLibrary,
+                  tooltip: 'Cover library',
+                  icon: const Icon(Icons.collections_bookmark_outlined),
+                ),
+              ] else
+                PopupMenuButton<String>(
+                  tooltip: 'More notebook actions',
+                  icon: const Icon(Icons.more_vert_rounded),
+                  onSelected: (value) {
+                    if (value == 'updates') {
+                      unawaited(_openUpdates());
+                    } else if (value == 'covers') {
+                      unawaited(_openCoverLibrary());
+                    }
+                  },
+                  itemBuilder: (_) => const [
+                    PopupMenuItem(value: 'updates', child: Text('Updates & notices')),
+                    PopupMenuItem(value: 'covers', child: Text('Cover library')),
+                  ],
+                ),
               IconButton(
                 onPressed: () => unawaited(_openSettingsAndRefreshHome()),
                 tooltip: 'Settings',
