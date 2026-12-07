@@ -38,10 +38,12 @@ class SnoteSettings extends ChangeNotifier {
     'editorV2ToolbarMarginTop': 0.0,
     'editorV2ToolbarMarginRight': 0.0,
     'editorV2ToolbarMarginBottom': 0.0,
-    'editorV2ToolbarPaddingLeft': 2.0,
-    'editorV2ToolbarPaddingTop': 1.0,
-    'editorV2ToolbarPaddingRight': 2.0,
-    'editorV2ToolbarPaddingBottom': 1.0,
+    'editorV2ToolbarPaddingLeft': 0.0,
+    'editorV2ToolbarPaddingTop': 0.0,
+    'editorV2ToolbarPaddingRight': 0.0,
+    'editorV2ToolbarPaddingBottom': 0.0,
+    'toolShowcaseWidth': 230.0,
+    'toolShowcaseHeight': 300.0,
   };
 
   static const stringDefaults = <String, String>{
