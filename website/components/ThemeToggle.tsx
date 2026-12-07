@@ -16,7 +16,7 @@ function ThemeGlyph({ theme }: { theme: Theme }) {
 }
 
 export default function ThemeToggle({ compact = false }: { compact?: boolean }) {
-  const [theme, setTheme] = useState<Theme>("dark");
+  const [theme, setTheme] = useState<Theme>("light");
 
   useEffect(() => {
     const saved = window.localStorage.getItem("snote-theme");
