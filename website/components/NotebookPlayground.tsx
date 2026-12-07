@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import type { CSSProperties } from "react";
 
 const tools = [
   { id: "pen", label: "Pen", glyph: "✎", detail: "Write a thought" },
@@ -40,7 +41,7 @@ export default function NotebookPlayground() {
         <div className="playground-toolbar" role="toolbar" aria-label="Demo writing tools">
           {tools.map((tool) => <button key={tool.id} type="button" className={activeTool === tool.id ? "active" : ""} aria-pressed={activeTool === tool.id} aria-label={tool.label} title={tool.label} onClick={() => setActiveTool(tool.id)}>{tool.glyph}</button>)}
           <span className="playground-toolbar-divider" />
-          {colors.map((color) => <button key={color.value} type="button" className={"playground-color " + (activeColor === color.value ? "active" : "")} style={{ "--swatch": color.value } as React.CSSProperties} aria-label={color.name + " ink"} aria-pressed={activeColor === color.value} onClick={() => setActiveColor(color.value)} />)}
+          {colors.map((color) => <button key={color.value} type="button" className={"playground-color " + (activeColor === color.value ? "active" : "")} style={{ "--swatch": color.value } as CSSProperties} aria-label={color.name + " ink"} aria-pressed={activeColor === color.value} onClick={() => setActiveColor(color.value)} />)}
         </div>
         <div className="playground-paper">
           <div className="playground-paper-meta">BIOLOGY / CHAPTER 04 <span>PAGE 01</span></div>
