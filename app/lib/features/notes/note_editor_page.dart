@@ -206,6 +206,7 @@ class _NoteEditorPageState extends State<NoteEditorPage> with WidgetsBindingObse
       'initialPdfBytes=${widget.initialPdfBytes?.length ?? 0}',
     );
     WidgetsBinding.instance.addObserver(this);
+    _settings.addListener(_onEditorSettingsChanged);
     _title.text = widget.note.title;
     _floatingToolbarWidth = _settings.getDouble('floatingToolbarWidth').clamp(0.0, 2000.0).toDouble();
     _registerCurrentOpenTab();
