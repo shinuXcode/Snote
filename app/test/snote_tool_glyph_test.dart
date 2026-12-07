@@ -33,7 +33,13 @@ void main() {
     );
 
     expect(find.byType(SnoteToolGlyph), findsNWidgets(tools.length));
-    expect(find.byType(CustomPaint), findsNWidgets(tools.length));
+    expect(
+      find.descendant(
+        of: find.byType(SnoteToolGlyph),
+        matching: find.byType(CustomPaint),
+      ),
+      findsNWidgets(tools.length),
+    );
   });
 
   testWidgets('shape and action tools use recognizable Material icons', (tester) async {
