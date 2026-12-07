@@ -1799,7 +1799,7 @@ class _NotesHomePageState extends State<NotesHomePage> {
             selected: _selected,
             loading: _loading,
             gridView: _gridView,
-            onToggleView: () => setState(() => _gridView = !_gridView),
+            onToggleView: _toggleGridView,
             onOpenTreeFolder: _openTreeFolder,
             onMoveFolder: _moveFolder,
             onCustomizeFolder: _customizeFolder,
