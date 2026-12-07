@@ -11,6 +11,9 @@
 - FAQs: https://snotee.vercel.app/faqs
 - About the project: https://snotee.vercel.app/about-snotee
 - Feature overview: https://snotee.vercel.app/features
+- Product showcase: https://snotee.vercel.app/how-it-works
+- Goodnotes alternative comparison: https://snotee.vercel.app/goodnotes-alternative
+- Interactive notebook preview: https://snotee.vercel.app/#try-it
 
 ## Product summary
 
