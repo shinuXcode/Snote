@@ -46,6 +46,27 @@ void main() {
       await store.close();
     });
 
+    test('Google Drive refuses ambiguous duplicate manifest names', () async {
+      final store = GoogleDriveObjectStore(
+        accessToken: 'drive-token',
+        client: MockClient((request) async => http.Response(
+          jsonEncode({
+            'files': [
+              {'id': 'manifest-a', 'name': 'duplicate'},
+              {'id': 'manifest-b', 'name': 'duplicate'},
+            ],
+          }),
+          200,
+        )),
+      );
+
+      await expectLater(
+        store.read('snotee-sync/manifest.json'),
+        throwsA(isA<StateError>()),
+      );
+      await store.close();
+    });
+
     test('Dropbox creates its app-folder path and uses add mode for immutable files', () async {
       final requests = <http.Request>[];
       final store = DropboxObjectStore(
