@@ -5,6 +5,10 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:snote/data/cloud/cloud_storage_adapters.dart';
 
+String header(Map<String, String> headers, String name) => headers.entries
+    .firstWhere((entry) => entry.key.toLowerCase() == name.toLowerCase())
+    .value;
+
 void main() {
   group('Cloud storage adapters', () {
     test('Google Drive reads an appDataFolder object and uses its ETag', () async {
@@ -38,7 +42,7 @@ void main() {
       expect(object, isNotNull);
       expect(object!.bytes, [1, 2, 3]);
       expect(object.revision, '"drive-etag-4"');
-      expect(requests.first.headers['authorization'], 'Bearer test-token');
+      expect(header(requests.first.headers, 'authorization'), 'Bearer test-token');
       await store.close();
     });
 
@@ -66,11 +70,11 @@ void main() {
 
       expect(revision, 'rev-1');
       final upload = requests.last;
-      final args = jsonDecode(upload.headers['dropbox-api-arg']!) as Map;
+      final args = jsonDecode(header(upload.headers, 'Dropbox-API-Arg')) as Map;
       expect(args['mode'], {'.tag': 'add'});
       expect(args['strict_conflict'], true);
       expect(args['path'], '/Snotee/snotee-sync/snapshots/device/note/hash.snote');
-      expect(requests.where((request) => request.url.path.endsWith('/files/create_folder_v2')).length, 4);
+      expect(requests.where((request) => request.url.path.endsWith('/files/create_folder_v2')).length, 5);
       await store.close();
     });
 
@@ -93,8 +97,8 @@ void main() {
       expect(revision, 'graph-etag-1');
       expect(captured.method, 'PUT');
       expect(captured.url.toString(), contains('/drive/special/approot:/snotee_'));
-      expect(captured.headers['if-none-match'], '*');
-      expect(captured.headers['authorization'], 'Bearer graph-token');
+      expect(header(captured.headers, 'If-None-Match'), '*');
+      expect(header(captured.headers, 'Authorization'), 'Bearer graph-token');
       await store.close();
     });
 
