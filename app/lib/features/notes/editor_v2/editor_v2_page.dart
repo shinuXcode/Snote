@@ -8815,7 +8815,7 @@ class _EditorV2PageState extends State<EditorV2Page>
                 ),
               ),
             ),
-            if (MediaQuery.sizeOf(context).width >= 640 && _hasPdfBackgroundPages)
+            if (!compactHeader && MediaQuery.sizeOf(context).width >= 640 && _hasPdfBackgroundPages)
               Padding(
                 padding: const EdgeInsets.only(right: 6),
                 child: SegmentedButton<bool>(
@@ -8894,6 +8894,8 @@ class _EditorV2PageState extends State<EditorV2Page>
                     const PopupMenuItem(value: 'timer', child: Text('Timer and stopwatch')),
                     const PopupMenuItem(value: 'webSearch', child: Text('Web search')),
                     const PopupMenuItem(value: 'screenshot', child: Text('Capture screenshot')),
+                    if (_hasPdfBackgroundPages)
+                      PopupMenuItem(value: _pdfBackgroundVisible ? 'notesLayer' : 'pdfLayer', child: Text(_pdfBackgroundVisible ? 'Switch to PDF layer' : 'Switch to notes layer')),
                     PopupMenuItem(value: 'fullscreen', child: Text(_fullScreenMode ? 'Exit full screen' : 'Enter full screen')),
                     PopupMenuItem(value: 'readingMode', child: Text(_readingMode ? 'Exit reading mode' : 'Reading mode')),
                     const PopupMenuItem(value: 'image', child: Text('Insert image')),
