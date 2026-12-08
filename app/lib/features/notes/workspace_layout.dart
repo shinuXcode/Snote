@@ -1,15 +1,16 @@
 import 'package:flutter/foundation.dart';
 
-/// Whether the notebook should embed an editor beside the note list.
+/// Chooses the notebook's master-detail layout from the current window width.
 ///
-/// Touch devices always open notes in a full-screen route, even in landscape
-/// or on large tablets. This prevents nested Scaffolds and split-view
-/// constraints from hiding the editor header, canvas tools, or page surface.
+/// Android/iOS use a split workspace only when both panes can remain usable.
+/// Reading MediaQuery constraints at the call site makes this respond to
+/// rotation, fold/unfold and Android multi-window split-screen resizing.
 bool usesSplitNoteWorkspace({
   required TargetPlatform platform,
   required double width,
 }) {
   final touchPlatform =
       platform == TargetPlatform.android || platform == TargetPlatform.iOS;
-  return !touchPlatform && width >= 1120;
+  final minimumWidth = touchPlatform ? 780.0 : 1120.0;
+  return width >= minimumWidth;
 }

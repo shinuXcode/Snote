@@ -13,24 +13,58 @@ List<Color> _folderCoverColors(int seed) {
 }
 
 IconData folderIconForKey(String key) {
+  // Use recognizable Material Symbols rather than repeating one generic folder
+  // glyph for every subject. Unknown legacy keys remain safely readable.
   switch (key) {
     case 'book':
+    case 'reading':
       return Icons.menu_book_rounded;
+    case 'school':
+      return Icons.school_rounded;
     case 'science':
+    case 'physics':
+    case 'chemistry':
+    case 'biology':
       return Icons.science_rounded;
     case 'math':
       return Icons.functions_rounded;
+    case 'language':
+      return Icons.translate_rounded;
+    case 'history':
+      return Icons.history_edu_rounded;
+    case 'art':
+      return Icons.palette_rounded;
+    case 'code':
+      return Icons.code_rounded;
     case 'star':
       return Icons.star_rounded;
     case 'lightbulb':
       return Icons.lightbulb_rounded;
     case 'work':
+    case 'project':
       return Icons.work_rounded;
+    case 'finance':
+      return Icons.account_balance_wallet_rounded;
+    case 'health':
+      return Icons.favorite_rounded;
+    case 'travel':
+      return Icons.flight_rounded;
+    case 'music':
+      return Icons.music_note_rounded;
+    case 'photos':
+      return Icons.photo_library_rounded;
+    case 'pdf':
+      return Icons.picture_as_pdf_rounded;
+    case 'tasks':
+      return Icons.checklist_rounded;
+    case 'calendar':
+      return Icons.calendar_month_rounded;
+    case 'personal':
+      return Icons.person_rounded;
     case 'archive':
       return Icons.archive_rounded;
     default:
       if (key.startsWith('cover:')) return Icons.auto_awesome_rounded;
-
       return Icons.folder_rounded;
   }
 }

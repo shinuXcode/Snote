@@ -4,17 +4,29 @@ import 'package:snote/features/notes/workspace_layout.dart';
 
 void main() {
   group('usesSplitNoteWorkspace', () {
-    test('Android tablets always open the editor full-screen', () {
+    test('Android tablet and split-screen windows use master-detail at 780px', () {
+      expect(
+        usesSplitNoteWorkspace(platform: TargetPlatform.android, width: 779),
+        isFalse,
+      );
+      expect(
+        usesSplitNoteWorkspace(platform: TargetPlatform.android, width: 780),
+        isTrue,
+      );
       expect(
         usesSplitNoteWorkspace(platform: TargetPlatform.android, width: 1536),
-        isFalse,
+        isTrue,
       );
     });
 
-    test('iPad-sized layouts use full-screen editor navigation', () {
+    test('iPad-sized layouts use master-detail when both panes fit', () {
       expect(
-        usesSplitNoteWorkspace(platform: TargetPlatform.iOS, width: 1366),
+        usesSplitNoteWorkspace(platform: TargetPlatform.iOS, width: 779),
         isFalse,
+      );
+      expect(
+        usesSplitNoteWorkspace(platform: TargetPlatform.iOS, width: 1024),
+        isTrue,
       );
     });
 
@@ -29,7 +41,7 @@ void main() {
       );
     });
 
-    test('narrow desktop layouts use full-screen editor navigation', () {
+    test('narrow desktop layouts use focused editor navigation', () {
       expect(
         usesSplitNoteWorkspace(platform: TargetPlatform.windows, width: 1119),
         isFalse,

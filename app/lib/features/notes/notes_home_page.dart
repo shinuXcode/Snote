@@ -30,6 +30,7 @@ import '../updates/update_center_page.dart';
 import '../onboarding/welcome_guide_page.dart';
 import 'nextgen_editor_route.dart';
 import 'new_note_route.dart';
+import 'workspace_layout.dart';
 
 class NotesHomePage extends StatefulWidget {
   const NotesHomePage({super.key});
@@ -79,6 +80,9 @@ class _NotesHomePageState extends State<NotesHomePage> {
   void initState() {
     super.initState();
     _folderSort = SnoteSettings.instance.getString('folderSort');
+    _gridView = SnoteSettings.instance.getBool('notebookGridView');
+    _sidebarCollapsed =
+        SnoteSettings.instance.getBool('notebookSidebarCollapsed');
     _search.addListener(_onSearchChanged);
     unawaited(_initializeIncomingShareListener());
     unawaited(_load());
@@ -355,13 +359,25 @@ class _NotesHomePageState extends State<NotesHomePage> {
 
   List<LocalNote> get _filteredNotes => _noteList.where(_matchesSearch).toList();
 
-  // Large Android tablets must use the same full-screen editor navigation as
-  // phones. Embedding a second Scaffold in the split workspace caused the
-  // note editor to mount without its normal header/toolbox on some tablets.
-  // Keep split view for desktop-class platforms only and use this single
-  // decision everywhere so the layout and note-opening behavior cannot drift.
-  // The rebuilt editor always owns a dedicated full-screen route.
-  bool _usesSplitWorkspace(BuildContext context) => false;
+  /// Use the available window width, not the device's physical orientation.
+  /// This also responds correctly when Android enters split-screen mode.
+  bool _usesSplitWorkspace(BuildContext context) =>
+      usesSplitNoteWorkspace(
+        platform: defaultTargetPlatform,
+        width: MediaQuery.sizeOf(context).width,
+      );
+
+  void _toggleGridView() {
+    final next = !_gridView;
+    setState(() => _gridView = next);
+    unawaited(SnoteSettings.instance.setBool('notebookGridView', next));
+  }
+
+  void _toggleSidebar() {
+    final next = !_sidebarCollapsed;
+    setState(() => _sidebarCollapsed = next);
+    unawaited(SnoteSettings.instance.setBool('notebookSidebarCollapsed', next));
+  }
 
   Future<void> _toggleNoteFavorite(LocalNote note) async {
     await _notes.setFavorite(note.id, !note.isFavorite);
@@ -493,9 +509,13 @@ class _NotesHomePageState extends State<NotesHomePage> {
 
       debugPrint('[Snotee][Navigation] persisted new note id=${note.id}');
       setState(() => _selected = note);
-      // Always open New Note in its own full-screen route. In particular,
-      // do not mount a just-created note inside the split-workspace editor:
-      // this isolates its lifecycle and constraints from the home layout.
+      // In a sufficiently wide window, keep the note in the adaptive
+      // master-detail workspace. Narrow windows still get the focused editor
+      // route so the canvas is never squeezed beside the notebook list.
+      if (_usesSplitWorkspace(context)) {
+        await _load();
+        return;
+      }
       debugPrint('[Snotee][Navigation] push dedicated new-note route noteId=${note.id}');
       await Navigator.of(context).push<void>(
         MaterialPageRoute<void>(
@@ -651,17 +671,35 @@ class _NotesHomePageState extends State<NotesHomePage> {
     ];
     const icons = <String, String>{
       'folder': 'Folder',
-      'book': 'Book',
+      'book': 'Reading',
+      'school': 'School',
       'science': 'Science',
-      'math': 'Math',
-      'star': 'Star',
+      'math': 'Mathematics',
+      'language': 'Languages',
+      'history': 'History',
+      'physics': 'Physics',
+      'chemistry': 'Chemistry',
+      'biology': 'Biology',
+      'art': 'Art & design',
+      'code': 'Coding',
+      'star': 'Favorites',
       'lightbulb': 'Ideas',
       'work': 'Work',
+      'project': 'Projects',
+      'finance': 'Finance',
+      'health': 'Health',
+      'travel': 'Travel',
+      'music': 'Music',
+      'photos': 'Photos',
+      'pdf': 'PDFs',
+      'tasks': 'Tasks',
+      'calendar': 'Calendar',
+      'personal': 'Personal',
       'archive': 'Archive',
     };
     var colorValue = folder.colorValue;
     var coverKey = folder.iconKey.startsWith('cover:') ? folder.iconKey : null;
-    var iconKey = coverKey == null ? folder.iconKey : 'folder';
+    var iconKey = coverKey == null && icons.containsKey(folder.iconKey) ? folder.iconKey : 'folder';
     final result = await showDialog<Map<String, Object?>>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
@@ -1526,6 +1564,19 @@ class _NotesHomePageState extends State<NotesHomePage> {
   }
 
   Widget _desktop() {
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final screenHeight = MediaQuery.sizeOf(context).height;
+    // Keep the navigation rail out of medium-width split windows. The
+    // hierarchy and editor panes retain useful minimum widths instead.
+    final showRail = screenWidth >= 1120;
+    final expandRail = screenWidth >= 1440 && !_sidebarCollapsed;
+    final hierarchyWidth = screenWidth < 900
+        ? 260.0
+        : screenWidth < 1120
+            ? 300.0
+            : screenWidth < 1360
+                ? 340.0
+                : 380.0;
     // The split workspace must never remain visually blank while the note
     // list contains visible notes. Restore a deterministic active note even
     // if selection was cleared by a folder/search refresh or route restoration.
@@ -1537,15 +1588,16 @@ class _NotesHomePageState extends State<NotesHomePage> {
 
     return Row(
       children: [
-        _SideRail(
-          expanded: !_sidebarCollapsed,
-          onToggle: () => setState(() => _sidebarCollapsed = !_sidebarCollapsed),
-          onSettings: () => unawaited(_openSettingsAndRefreshHome()),
-          onUpdates: _openUpdates,
-          onCovers: _openCoverLibrary,
-          favoritesSelected: _favoritesOnly,
-          onDestination: (destination) => unawaited(_openHomeDestination(destination)),
-        ),
+        if (showRail)
+          _SideRail(
+            expanded: expandRail,
+            onToggle: _toggleSidebar,
+            onSettings: () => unawaited(_openSettingsAndRefreshHome()),
+            onUpdates: _openUpdates,
+            onCovers: _openCoverLibrary,
+            favoritesSelected: _favoritesOnly,
+            onDestination: (destination) => unawaited(_openHomeDestination(destination)),
+          ),
         Expanded(
           child: Column(
             children: [
@@ -1554,9 +1606,10 @@ class _NotesHomePageState extends State<NotesHomePage> {
                 gridView: _gridView,
                 searchVisible: _searchVisible,
                 onToggleSearch: () => setState(() { _searchVisible = !_searchVisible; if (!_searchVisible) _search.clear(); }),
-                onToggleView: () => setState(() => _gridView = !_gridView),
+                onToggleView: _toggleGridView,
               ),
-              _beta79WelcomePanel(compact: true),
+              if (screenWidth >= 1120 && screenHeight >= 620)
+                _beta79WelcomePanel(compact: true),
               _Breadcrumbs(
                 items: _breadcrumbs,
                 onBack: _goBackFolder,
@@ -1573,7 +1626,7 @@ class _NotesHomePageState extends State<NotesHomePage> {
                 child: Row(
                   children: [
                     SizedBox(
-                      width: 380,
+                      width: hierarchyWidth,
                       child: _HierarchyPanel(
                         allFolders: _allFolders,
                         recentNotes: const <LocalNote>[],
@@ -1582,8 +1635,12 @@ class _NotesHomePageState extends State<NotesHomePage> {
                         notes: _filteredNotes,
                         selected: _selected,
                         loading: _loading,
+                        // Tablet split workspaces use the richer card-based
+                        // manager so bulk selection and folder actions remain
+                        // available without relying on hover-only controls.
+                        compact: screenWidth < 1120,
                         gridView: _gridView,
-                        onToggleView: () => setState(() => _gridView = !_gridView),
+                        onToggleView: _toggleGridView,
                         onOpenTreeFolder: _openTreeFolder,
                         onMoveFolder: _moveFolder,
                         onCustomizeFolder: _customizeFolder,
@@ -1665,16 +1722,33 @@ class _NotesHomePageState extends State<NotesHomePage> {
               const SnoteLogo(size: 40),
               const Spacer(),
               IconButton(onPressed: () => setState(() { _searchVisible = !_searchVisible; if (!_searchVisible) _search.clear(); }), tooltip: 'Search notes', icon: const Icon(Icons.search_rounded)),
-              IconButton(
-                onPressed: _openUpdates,
-                tooltip: 'Updates and notifications',
-                icon: const Icon(Icons.notifications_none_rounded),
-              ),
-              IconButton(
-                onPressed: _openCoverLibrary,
-                tooltip: 'Cover library',
-                icon: const Icon(Icons.collections_bookmark_outlined),
-              ),
+              if (MediaQuery.sizeOf(context).width >= 360) ...[
+                IconButton(
+                  onPressed: _openUpdates,
+                  tooltip: 'Updates and notifications',
+                  icon: const Icon(Icons.notifications_none_rounded),
+                ),
+                IconButton(
+                  onPressed: _openCoverLibrary,
+                  tooltip: 'Cover library',
+                  icon: const Icon(Icons.collections_bookmark_outlined),
+                ),
+              ] else
+                PopupMenuButton<String>(
+                  tooltip: 'More notebook actions',
+                  icon: const Icon(Icons.more_vert_rounded),
+                  onSelected: (value) {
+                    if (value == 'updates') {
+                      unawaited(_openUpdates());
+                    } else if (value == 'covers') {
+                      unawaited(_openCoverLibrary());
+                    }
+                  },
+                  itemBuilder: (_) => const [
+                    PopupMenuItem(value: 'updates', child: Text('Updates & notices')),
+                    PopupMenuItem(value: 'covers', child: Text('Cover library')),
+                  ],
+                ),
               IconButton(
                 onPressed: () => unawaited(_openSettingsAndRefreshHome()),
                 tooltip: 'Settings',
@@ -1725,7 +1799,7 @@ class _NotesHomePageState extends State<NotesHomePage> {
             selected: _selected,
             loading: _loading,
             gridView: _gridView,
-            onToggleView: () => setState(() => _gridView = !_gridView),
+            onToggleView: _toggleGridView,
             onOpenTreeFolder: _openTreeFolder,
             onMoveFolder: _moveFolder,
             onCustomizeFolder: _customizeFolder,
@@ -2097,6 +2171,12 @@ class _HierarchyPanel extends StatelessWidget {
         visibleFolders.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
     }
     final renderedFolders = visibleFolders.take(folderRenderLimit).toList();
+    // Compact cards scale with the current window width rather than assuming
+    // a single phone size; the editor split view uses its own wider tree pane.
+    final compactCardWidth =
+        ((MediaQuery.sizeOf(context).width - 36) / 2)
+            .clamp(132.0, 190.0)
+            .toDouble();
 
     return ListView(
       padding: EdgeInsets.fromLTRB(compact ? 12 : 14, 4, compact ? 12 : 14, 110),
@@ -2181,7 +2261,7 @@ class _HierarchyPanel extends StatelessWidget {
               ],
             ),
           )
-        else if (compact) ...[
+        else if (compact && gridView) ...[
           if (visibleFolders.isEmpty)
             Padding(
               padding: const EdgeInsets.fromLTRB(4, 14, 4, 10),
@@ -2194,7 +2274,7 @@ class _HierarchyPanel extends StatelessWidget {
               children: renderedFolders.map((folder) {
                 final isSelected = selectedFolderIds.contains(folder.id);
                 return SizedBox(
-                  width: compact ? 152 : 174,
+                  width: compact ? compactCardWidth : 174,
                   child: _FolderCoverCard(
                     folder: folder,
                     selected: isSelected,
@@ -2238,7 +2318,7 @@ class _HierarchyPanel extends StatelessWidget {
               final isSelected = selected?.id == note.id;
               final cover = _noteCoverKey(note);
               return SizedBox(
-                width: compact ? 155 : 166,
+                width: compact ? compactCardWidth : 166,
                 child: Card(
                   clipBehavior: Clip.antiAlias,
                   color: isSelected
