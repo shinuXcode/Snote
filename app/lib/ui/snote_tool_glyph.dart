@@ -254,6 +254,52 @@ class SnoteToolGlyph extends StatelessWidget {
         return Icons.settings_outlined;
         return Icons.timer_outlined;
         return Icons.thermostat_outlined;
+      case CanvasTool.customPolygon:
+        return Icons.hexagon_outlined;
+      case CanvasTool.cross:
+      case CanvasTool.plus:
+        return Icons.add_rounded;
+      case CanvasTool.curlyBrace:
+        return Icons.functions_rounded;
+      case CanvasTool.cubicGraph:
+      case CanvasTool.exponentialGraph:
+      case CanvasTool.logarithmicGraph:
+      case CanvasTool.ellipseAxes:
+      case CanvasTool.vectorField:
+      case CanvasTool.zigzag:
+        return Icons.show_chart_rounded;
+      case CanvasTool.polarGraph:
+      case CanvasTool.circleGraph:
+        return Icons.pie_chart_outline_rounded;
+      case CanvasTool.hexagram:
+      case CanvasTool.pentagram:
+        return Icons.star_outline_rounded;
+      case CanvasTool.curvedArrow:
+        return Icons.reply_rounded;
+      case CanvasTool.lightningBolt:
+        return Icons.bolt_outlined;
+      case CanvasTool.crescentMoon:
+        return Icons.nights_stay_outlined;
+      case CanvasTool.sunSymbol:
+        return Icons.wb_sunny_outlined;
+      case CanvasTool.doubleChevron:
+        return Icons.keyboard_double_arrow_right_rounded;
+      case CanvasTool.chevron:
+        return Icons.chevron_right_rounded;
+      case CanvasTool.groundSymbol:
+        return Icons.power_rounded;
+      case CanvasTool.weightSymbol:
+        return Icons.fitness_center_rounded;
+      case CanvasTool.atomNucleus:
+      case CanvasTool.electronOrbit:
+        return Icons.science_outlined;
+      case CanvasTool.moleculeChain:
+        return Icons.hub_outlined;
+      case CanvasTool.cellMembrane:
+      case CanvasTool.brainIcon:
+      case CanvasTool.lungIcon:
+      case CanvasTool.bloodCell:
+        return Icons.biotech_outlined;
       case CanvasTool.sticker:
         return Icons.sticky_note_2_outlined;
       default:
