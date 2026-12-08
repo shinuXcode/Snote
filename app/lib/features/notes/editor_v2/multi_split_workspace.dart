@@ -43,6 +43,7 @@ class _MultiSplitNoteWorkspaceState extends State<MultiSplitNoteWorkspace> {
 
   @override
   Widget build(BuildContext context) {
+    final horizontalSplit = MediaQuery.sizeOf(context).width >= 900;
     return Scaffold(
       appBar: AppBar(
         title: const Text('Split notes'),
@@ -66,7 +67,7 @@ class _MultiSplitNoteWorkspaceState extends State<MultiSplitNoteWorkspace> {
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
               child: Row(
                 children: [
-                  const Icon(Icons.view_column_outlined, size: 18),
+                  Icon(horizontalSplit ? Icons.view_column_outlined : Icons.view_agenda_outlined, size: 18),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Slider(
@@ -80,7 +81,7 @@ class _MultiSplitNoteWorkspaceState extends State<MultiSplitNoteWorkspace> {
                     ),
                   ),
                   const SizedBox(width: 8),
-                  const Icon(Icons.view_column_rounded, size: 18),
+                  Icon(horizontalSplit ? Icons.view_column_rounded : Icons.view_agenda_rounded, size: 18),
                 ],
               ),
             ),
@@ -92,20 +93,41 @@ class _MultiSplitNoteWorkspaceState extends State<MultiSplitNoteWorkspace> {
                 final height = constraints.maxHeight;
                 final leftWidth = width * _leftPercent / 100;
                 final rightWidth = width - leftWidth;
-                return Row(
+                if (width >= 900) {
+                  return Row(
+                    children: [
+                      SizedBox(
+                        width: leftWidth,
+                        child: _editorPane(widget.firstNote, leftWidth, height),
+                      ),
+                      VerticalDivider(
+                        width: 2,
+                        thickness: 2,
+                        color: Theme.of(context).colorScheme.outlineVariant,
+                      ),
+                      SizedBox(
+                        width: rightWidth - 2,
+                        child: _editorPane(widget.secondNote, rightWidth - 2, height),
+                      ),
+                    ],
+                  );
+                }
+                final firstHeight = height * _leftPercent / 100;
+                final secondHeight = height - firstHeight;
+                return Column(
                   children: [
                     SizedBox(
-                      width: leftWidth,
-                      child: _editorPane(widget.firstNote, leftWidth, height),
+                      height: firstHeight,
+                      child: _editorPane(widget.firstNote, width, firstHeight),
                     ),
-                    VerticalDivider(
-                      width: 2,
+                    Divider(
+                      height: 2,
                       thickness: 2,
                       color: Theme.of(context).colorScheme.outlineVariant,
                     ),
                     SizedBox(
-                      width: rightWidth - 2,
-                      child: _editorPane(widget.secondNote, rightWidth - 2, height),
+                      height: secondHeight - 2,
+                      child: _editorPane(widget.secondNote, width, secondHeight - 2),
                     ),
                   ],
                 );

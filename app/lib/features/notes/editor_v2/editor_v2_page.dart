@@ -237,6 +237,7 @@ class _EditorV2PageState extends State<EditorV2Page>
   bool _compactFloatingToolbar = false;
   bool _favoritesVertical = false;
   bool _fitInitialized = false;
+  Size? _lastViewportSize;
   bool _exporting = false;
   String _toolbarDock = 'top';
   String? _loadError;
@@ -409,9 +410,27 @@ class _EditorV2PageState extends State<EditorV2Page>
     _fitInitialized = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      final availableWidth = MediaQuery.sizeOf(context).width - 30;
-      final scale = (availableWidth / _pageWidth).clamp(.32, 1.0).toDouble();
-      _transform.value = Matrix4.identity()..scale(scale);
+      _lastViewportSize = MediaQuery.sizeOf(context);
+      _fitCanvasToViewport();
+    });
+  }
+
+  @override
+  void didChangeMetrics() {
+    if (!mounted) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final nextSize = MediaQuery.sizeOf(context);
+      final previousSize = _lastViewportSize;
+      _lastViewportSize = nextSize;
+      final orientationChanged = previousSize != null &&
+          (previousSize.width > previousSize.height) !=
+              (nextSize.width > nextSize.height);
+      final windowWidthChanged = previousSize != null &&
+          (previousSize.width - nextSize.width).abs() > 180;
+      if (orientationChanged || windowWidthChanged) {
+        _fitCanvasToViewport();
+      }
     });
   }
 
@@ -613,7 +632,9 @@ class _EditorV2PageState extends State<EditorV2Page>
     // Warm the pages adjacent to the restored/current page only after the
     // first interactive frame. This keeps initial editor paint responsive.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _warmAdjacentPdfPages(_page);
+      if (!mounted) return;
+      _fitCanvasToViewport();
+      _warmAdjacentPdfPages(_page);
     });
     debugPrint(
       '[Snote][EditorV2] document ready noteId=${widget.note.id} '
@@ -6641,11 +6662,28 @@ class _EditorV2PageState extends State<EditorV2Page>
     _showCanvasHud();
   }
 
-  void _resetCanvasView() {
-    final availableWidth = MediaQuery.sizeOf(context).width -
-        (_showPagePreview && !_fullScreenMode ? 220 : 12);
-    final scale = (availableWidth.clamp(260.0, _pageWidth) / _pageWidth).clamp(.15, 1.0).toDouble();
+  void _fitCanvasToViewport() {
+    final screen = MediaQuery.sizeOf(context);
+    final previewVisible =
+        _showPagePreview && !_fullScreenMode && screen.width >= 600;
+    final sidebarWidth = screen.width >= 900 ? 216.0 : 172.0;
+    final availableWidth = math.max(
+      260.0,
+      screen.width - (previewVisible ? sidebarWidth + 24 : 24),
+    );
+    final availableHeight = math.max(
+      260.0,
+      screen.height - (_fullScreenMode ? 24 : 120),
+    );
+    final scale = math.min(
+      availableWidth / _pageWidth,
+      availableHeight / _pageHeight,
+    ).clamp(.15, 1.0).toDouble();
     _transform.value = Matrix4.identity()..scale(scale);
+  }
+
+  void _resetCanvasView() {
+    _fitCanvasToViewport();
     setState(() {
       _viewportLocked = false;
       _panMode = false;
@@ -6658,7 +6696,12 @@ class _EditorV2PageState extends State<EditorV2Page>
     setState(() => _fullScreenMode = !_fullScreenMode);
     unawaited(SystemChrome.setEnabledSystemUIMode(
       _fullScreenMode ? SystemUiMode.immersiveSticky : SystemUiMode.edgeToEdge,
-    ));
+    ).then((_) {
+      if (!mounted) return;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _fitCanvasToViewport();
+      });
+    }));
   }
 
   void _toggleWatermarkCover() {
@@ -6899,61 +6942,7 @@ class _EditorV2PageState extends State<EditorV2Page>
         ),
       );
     }
-    if (const <CanvasTool>{
-      CanvasTool.ballpoint,
-      CanvasTool.fountain,
-      CanvasTool.pencil,
-      CanvasTool.highlighter,
-      CanvasTool.marker,
-      CanvasTool.brush,
-      CanvasTool.eraser,
-      CanvasTool.pixelEraser,
-    }.contains(tool)) {
-      return SnoteToolGlyph(tool: tool, color: glyphColor, size: size);
-    }
-    return Icon(_toolIcon(tool), size: size, color: glyphColor);
-  }
-
-  IconData _toolIcon(CanvasTool tool) {
-    return switch (tool) {
-      CanvasTool.ballpoint => Icons.edit_rounded,
-      CanvasTool.fountain => Icons.draw_rounded,
-      CanvasTool.pencil => Icons.create_rounded,
-      CanvasTool.highlighter => Icons.brush_rounded,
-      CanvasTool.marker => Icons.border_color_rounded,
-      CanvasTool.brush => Icons.format_paint_rounded,
-      CanvasTool.eraser => Icons.cleaning_services_rounded,
-      CanvasTool.pixelEraser => Icons.auto_fix_normal_rounded,
-      CanvasTool.lasso => Icons.gesture_rounded,
-      CanvasTool.fill => Icons.format_color_fill_rounded,
-      CanvasTool.line || CanvasTool.dashedLine || CanvasTool.dottedLine => Icons.horizontal_rule_rounded,
-      CanvasTool.arrow || CanvasTool.vectorArrow => Icons.trending_flat_rounded,
-      CanvasTool.rectangle || CanvasTool.roundedRectangle => Icons.crop_square_rounded,
-      CanvasTool.ellipse || CanvasTool.circle => Icons.circle_outlined,
-      CanvasTool.triangle => Icons.change_history_rounded,
-      CanvasTool.diamond => Icons.diamond_outlined,
-      CanvasTool.star => Icons.star_border_rounded,
-      CanvasTool.ruler || CanvasTool.divider => Icons.straighten_rounded,
-      CanvasTool.compass || CanvasTool.protractor => Icons.architecture_rounded,
-      CanvasTool.sticker => Icons.emoji_emotions_outlined,
-      _ when tool.name.toLowerCase().contains('chart') || tool.name.toLowerCase().contains('histogram') => Icons.bar_chart_rounded,
-      _ when tool.name.toLowerCase().contains('graph') || tool.name.toLowerCase().contains('wave') || tool.name.toLowerCase().contains('parabola') || tool.name.toLowerCase().contains('sine') => Icons.show_chart_rounded,
-      _ when tool.name.toLowerCase().contains('axis') || tool.name.toLowerCase().contains('coordinate') || tool.name.toLowerCase().contains('vectorfield') => Icons.grid_on_rounded,
-      _ when tool.name.toLowerCase().contains('circuit') || tool.name.toLowerCase().contains('resistor') || tool.name.toLowerCase().contains('capacitor') || tool.name.toLowerCase().contains('battery') || tool.name.toLowerCase().contains('voltage') => Icons.electrical_services_rounded,
-      _ when tool.name.toLowerCase().contains('atom') || tool.name.toLowerCase().contains('molecule') || tool.name.toLowerCase().contains('benzene') || tool.name.toLowerCase().contains('orbital') || tool.name.toLowerCase().contains('chem') => Icons.science_rounded,
-      _ when tool.name.toLowerCase().contains('cell') || tool.name.toLowerCase().contains('dna') || tool.name.toLowerCase().contains('neuron') || tool.name.toLowerCase().contains('leaf') || tool.name.toLowerCase().contains('microscope') => Icons.biotech_rounded,
-      _ when tool.name.toLowerCase().contains('lens') || tool.name.toLowerCase().contains('mirror') || tool.name.toLowerCase().contains('ray') || tool.name.toLowerCase().contains('light') => Icons.light_mode_rounded,
-      _ when tool.name.toLowerCase().contains('force') || tool.name.toLowerCase().contains('pulley') || tool.name.toLowerCase().contains('spring') || tool.name.toLowerCase().contains('lever') || tool.name.toLowerCase().contains('plane') => Icons.precision_manufacturing_rounded,
-      _ when tool.name.toLowerCase().contains('table') || tool.name.toLowerCase().contains('grid') => Icons.table_chart_rounded,
-      _ when tool.name.toLowerCase().contains('timeline') => Icons.timeline_rounded,
-      _ when tool.name.toLowerCase().contains('checklist') => Icons.checklist_rounded,
-      _ when tool.name.toLowerCase().contains('gear') || tool.name.toLowerCase().contains('mechan') => Icons.settings_rounded,
-      _ when tool.name.toLowerCase().contains('thermometer') || tool.name.toLowerCase().contains('temperature') => Icons.device_thermostat_rounded,
-      _ when tool.name.toLowerCase().contains('stopwatch') || tool.name.toLowerCase().contains('timer') => Icons.timer_rounded,
-      _ when tool.isPen => Icons.edit_rounded,
-      _ when tool.isMeasurementTool => Icons.architecture_rounded,
-      _ => Icons.category_rounded,
-    };
+    return SnoteToolGlyph(tool: tool, color: glyphColor, size: size);
   }
 
   Widget _buildToolbarToolButton(CanvasTool tool) {
@@ -8769,6 +8758,7 @@ class _EditorV2PageState extends State<EditorV2Page>
   @override
   Widget build(BuildContext context) {
     final titleBarToolKeys = _toolKeysForLocation('titleBar');
+    final compactHeader = MediaQuery.sizeOf(context).width < 960;
     final titleBarToolButtons = titleBarToolKeys
         .map((key) => _buildPlacedToolButton(key, 'titleBar'))
         .toList();
@@ -8784,7 +8774,8 @@ class _EditorV2PageState extends State<EditorV2Page>
         toolbarHeight: 48,
         title: Row(
           children: [
-            IconButton(
+            if (!compactHeader)
+              IconButton(
               visualDensity: VisualDensity.compact,
               padding: EdgeInsets.zero,
               constraints: const BoxConstraints.tightFor(width: 27, height: 30),
@@ -8793,13 +8784,14 @@ class _EditorV2PageState extends State<EditorV2Page>
                 final next = !_showPagePreview;
                 setState(() => _showPagePreview = next);
                 unawaited(_settings.setBool('showPagePreview', next));
+                _fitCanvasToViewport();
               },
               icon: Icon(
                 _showPagePreview ? Icons.view_sidebar_rounded : Icons.view_sidebar_outlined,
                 size: 18,
               ),
             ),
-            if (!_settings.getBool('showUndoOnRight'))
+            if (!compactHeader && !_settings.getBool('showUndoOnRight'))
               IconButton(
                 visualDensity: VisualDensity.compact,
                 padding: EdgeInsets.zero,
@@ -8808,7 +8800,7 @@ class _EditorV2PageState extends State<EditorV2Page>
                 onPressed: _undoStack.isEmpty ? null : _undo,
                 icon: const Icon(Icons.undo_rounded, size: 18),
               ),
-            if (!_settings.getBool('showUndoOnRight'))
+            if (!compactHeader && !_settings.getBool('showUndoOnRight'))
               IconButton(
                 visualDensity: VisualDensity.compact,
                 padding: EdgeInsets.zero,
@@ -8818,7 +8810,7 @@ class _EditorV2PageState extends State<EditorV2Page>
                 icon: const Icon(Icons.redo_rounded, size: 18),
               ),
             SizedBox(
-              width: math.min(280.0, MediaQuery.sizeOf(context).width * .38),
+              width: math.min(compactHeader ? MediaQuery.sizeOf(context).width - 112 : 280.0, MediaQuery.sizeOf(context).width * (compactHeader ? .72 : .38)),
               child: DragTarget<Object>(
                 onAcceptWithDetails: (details) => unawaited(
                   _moveDroppedTool(details.data, 'titleBar'),
@@ -8841,7 +8833,7 @@ class _EditorV2PageState extends State<EditorV2Page>
                 ),
               ),
             ),
-            if (MediaQuery.sizeOf(context).width >= 640 && _hasPdfBackgroundPages)
+            if (!compactHeader && MediaQuery.sizeOf(context).width >= 640 && _hasPdfBackgroundPages)
               Padding(
                 padding: const EdgeInsets.only(right: 6),
                 child: SegmentedButton<bool>(
@@ -8861,7 +8853,86 @@ class _EditorV2PageState extends State<EditorV2Page>
               ),
           ],
         ),
-        actions: [
+        actions: compactHeader
+            ? [
+                PopupMenuButton<String>(
+                  tooltip: 'Editor controls',
+                  onSelected: (value) {
+                    switch (value) {
+                      case 'pageSidebar':
+                        if (MediaQuery.sizeOf(context).width < 600) {
+                          _showPageSearch();
+                        } else {
+                          final next = !_showPagePreview;
+                          setState(() => _showPagePreview = next);
+                          unawaited(_settings.setBool('showPagePreview', next));
+                          _fitCanvasToViewport();
+                        }
+                        break;
+                      case 'undo':
+                        if (_undoStack.isNotEmpty) _undo();
+                        break;
+                      case 'redo':
+                        if (_redoStack.isNotEmpty) _redo();
+                        break;
+                      case 'tabs':
+                        _toggleTabsBar();
+                        break;
+                      case 'timer':
+                        setState(() => _showFloatingTimer = true);
+                        break;
+                      case 'webSearch':
+                        unawaited(SnoteWebSearchPanel.show(context));
+                        break;
+                      case 'screenshot':
+                        unawaited(_captureScreenToCanvas());
+                        break;
+                      case 'template':
+                        unawaited(_chooseTemplate());
+                        break;
+                      case 'format':
+                        unawaited(_showPageFormatSettings());
+                        break;
+                      default:
+                        _onMenuSelected(value);
+                    }
+                  },
+                  itemBuilder: (_) => [
+                    PopupMenuItem(
+                      value: 'pageSidebar',
+                      child: Text(MediaQuery.sizeOf(context).width < 600
+                          ? 'Jump to page'
+                          : _showPagePreview ? 'Hide page thumbnails' : 'Show page thumbnails'),
+                    ),
+                    const PopupMenuItem(value: 'undo', child: Text('Undo')),
+                    const PopupMenuItem(value: 'redo', child: Text('Redo')),
+                    PopupMenuItem(value: 'tabs', child: Text(_showTabsBar ? 'Hide note tabs' : 'Show note tabs')),
+                    const PopupMenuDivider(),
+                    const PopupMenuItem(value: 'template', child: Text('Page template')),
+                    const PopupMenuItem(value: 'format', child: Text('Page dimensions and background')),
+                    const PopupMenuItem(value: 'timer', child: Text('Timer and stopwatch')),
+                    const PopupMenuItem(value: 'webSearch', child: Text('Web search')),
+                    const PopupMenuItem(value: 'screenshot', child: Text('Capture screenshot')),
+                    if (_hasPdfBackgroundPages)
+                      PopupMenuItem(value: _pdfBackgroundVisible ? 'notesLayer' : 'pdfLayer', child: Text(_pdfBackgroundVisible ? 'Switch to PDF layer' : 'Switch to notes layer')),
+                    PopupMenuItem(value: 'fullscreen', child: Text(_fullScreenMode ? 'Exit full screen' : 'Enter full screen')),
+                    PopupMenuItem(value: 'readingMode', child: Text(_readingMode ? 'Exit reading mode' : 'Reading mode')),
+                    const PopupMenuItem(value: 'image', child: Text('Insert image')),
+                    const PopupMenuItem(value: 'clipboardImage', child: Text('Paste screenshot')),
+                    const PopupMenuItem(value: 'noteSwitcher', child: Text('Switch note')),
+                    const PopupMenuItem(value: 'calculator', child: Text('Scientific calculator')),
+                    const PopupMenuItem(value: 'toolbarLayout', child: Text('Toolbar size and spacing')),
+                    const PopupMenuItem(value: 'smartPages', child: Text('Smart Pages library')),
+                    const PopupMenuItem(value: 'pageSettings', child: Text('Note page settings')),
+                    const PopupMenuItem(value: 'appSettings', child: Text('App settings')),
+                    const PopupMenuDivider(),
+                    const PopupMenuItem(value: 'save', child: Text('Save note now')),
+                    const PopupMenuItem(value: 'export', child: Text('Export to PDF')),
+                  ],
+                  icon: const Icon(Icons.more_vert_rounded),
+                ),
+              ]
+            : [
           if (_settings.getBool('showUndoOnRight')) ...[
             IconButton(
               visualDensity: VisualDensity.compact,
@@ -9019,7 +9090,7 @@ class _EditorV2PageState extends State<EditorV2Page>
   Widget _buildEditorLayout() {
     final sidebarWidth = MediaQuery.sizeOf(context).width >= 900 ? 216.0 : 172.0;
     final previewOnRight = _settings.getString('editorV2PagePreviewSide') == 'right';
-    final showPreview = _showPagePreview && !_fullScreenMode;
+    final showPreview = _showPagePreview && !_fullScreenMode && MediaQuery.sizeOf(context).width >= 600;
     final viewport = Expanded(
       child: Stack(
         clipBehavior: Clip.none,
@@ -9959,36 +10030,6 @@ class _EditorV2ToolPickerState extends State<_EditorV2ToolPicker> {
     return 'Shapes & diagrams';
   }
 
-  IconData _pickerIcon(CanvasTool tool) {
-    return switch (tool) {
-      CanvasTool.ballpoint => Icons.edit_rounded,
-      CanvasTool.fountain => Icons.draw_rounded,
-      CanvasTool.pencil => Icons.create_rounded,
-      CanvasTool.highlighter => Icons.brush_rounded,
-      CanvasTool.marker => Icons.border_color_rounded,
-      CanvasTool.brush => Icons.format_paint_rounded,
-      CanvasTool.eraser => Icons.cleaning_services_rounded,
-      CanvasTool.pixelEraser => Icons.auto_fix_normal_rounded,
-      CanvasTool.lasso => Icons.gesture_rounded,
-      CanvasTool.fill => Icons.format_color_fill_rounded,
-      CanvasTool.sticker => Icons.emoji_emotions_outlined,
-      CanvasTool.ruler => Icons.straighten_rounded,
-      CanvasTool.compass || CanvasTool.protractor => Icons.architecture_rounded,
-      CanvasTool.divider => Icons.vertical_distribute_rounded,
-      _ when tool.name.toLowerCase().contains('chart') ||
-          tool.name == 'histogram' ||
-          tool.name == 'pieChart' => Icons.bar_chart_rounded,
-      _ when tool.name.toLowerCase().contains('cell') ||
-          tool.name.toLowerCase().contains('dna') ||
-          tool.name.toLowerCase().contains('neuron') => Icons.biotech_rounded,
-      _ when tool.name.toLowerCase().contains('circuit') ||
-          tool.name.toLowerCase().contains('voltage') ||
-          tool.name.toLowerCase().contains('transistor') => Icons.electrical_services_rounded,
-      _ when tool.name.toLowerCase().contains('flowchart') => Icons.account_tree_rounded,
-      _ => Icons.category_outlined,
-    };
-  }
-
   Widget _toolPreview(CanvasTool tool) {
     final scheme = Theme.of(context).colorScheme;
     if (tool.isShape) {
@@ -10003,19 +10044,7 @@ class _EditorV2ToolPickerState extends State<_EditorV2ToolPicker> {
         ),
       );
     }
-    if (const <CanvasTool>{
-      CanvasTool.ballpoint,
-      CanvasTool.fountain,
-      CanvasTool.pencil,
-      CanvasTool.highlighter,
-      CanvasTool.marker,
-      CanvasTool.brush,
-      CanvasTool.eraser,
-      CanvasTool.pixelEraser,
-    }.contains(tool)) {
-      return SnoteToolGlyph(tool: tool, color: scheme.primary, size: 23);
-    }
-    return Icon(_pickerIcon(tool), size: 23, color: scheme.primary);
+    return SnoteToolGlyph(tool: tool, color: scheme.primary, size: 23);
   }
 
   @override

@@ -11,6 +11,6 @@ bool usesSplitNoteWorkspace({
 }) {
   final touchPlatform =
       platform == TargetPlatform.android || platform == TargetPlatform.iOS;
-  final minimumWidth = touchPlatform ? 780.0 : 1120.0;
+  final minimumWidth = touchPlatform ? 960.0 : 1120.0;
   return width >= minimumWidth;
 }
