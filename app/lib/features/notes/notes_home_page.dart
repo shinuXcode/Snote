@@ -7,6 +7,7 @@ import 'package:receive_sharing_intent/receive_sharing_intent.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/settings/app_settings.dart';
+import '../../data/cloud/cloud_sync_coordinator.dart';
 import '../../data/local/folder_repository.dart';
 import '../../data/local/file_document_repository.dart';
 import '../../data/local/note_repository.dart';
@@ -39,7 +40,7 @@ class NotesHomePage extends StatefulWidget {
   State<NotesHomePage> createState() => _NotesHomePageState();
 }
 
-class _NotesHomePageState extends State<NotesHomePage> {
+class _NotesHomePageState extends State<NotesHomePage> with WidgetsBindingObserver {
   static const int _databasePageSize = 100;
 
   final _notes = NoteRepository();
@@ -79,6 +80,7 @@ class _NotesHomePageState extends State<NotesHomePage> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _folderSort = SnoteSettings.instance.getString('folderSort');
     _gridView = SnoteSettings.instance.getBool('notebookGridView');
     _sidebarCollapsed =
@@ -86,6 +88,7 @@ class _NotesHomePageState extends State<NotesHomePage> {
     _search.addListener(_onSearchChanged);
     unawaited(_initializeIncomingShareListener());
     unawaited(_load());
+    unawaited(CloudSyncCoordinator.instance.requestSync(reason: 'app opened'));
   }
 
   Future<void> _initializeIncomingShareListener() async {
@@ -1852,7 +1855,15 @@ class _NotesHomePageState extends State<NotesHomePage> {
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(CloudSyncCoordinator.instance.requestSync(reason: 'notebook resumed'));
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _searchDebounce?.cancel();
     _search.removeListener(_onSearchChanged);
     _search.dispose();

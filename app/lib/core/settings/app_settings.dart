@@ -22,7 +22,7 @@ class SnoteSettings extends ChangeNotifier {
     'turnOffPush': false, 'pageSwipe': true, 'autoAddPage': true,
     'securePagePreviews': false, 'eInk': false, 'grayscaleEInk': true, 'reduceMotion': false,
     'welcomeGuideSeen': false, 'notebookGridView': true,
-    'notebookSidebarCollapsed': false, 'editorV2FloatingToolbar': false, 'editorV2FavoritesVertical': false, 'editorV2FloatingPageNavigation': false, 'editorV2ShowFavoritesShowcase': true, 'editorV2ShowNoteSwitcher': true, 'editorV2RememberLastPage': true, 'editorV2CompactFullscreenToolbar': true, 'timerAlertEnabled': true, 'showTitleBarTimer': true, 'showTitleBarSearch': true, 'editorV2ShowTabs': false, 'editorV2ToolbarCollapsed': false, 'editorV2FavoriteCollapsed': false, 'editorV2CalculatorCollapsed': false, 'floatingTimerCollapsed': false, 'editorV2ToolbarDimensionsLocked': false,
+    'notebookSidebarCollapsed': false, 'editorV2FloatingToolbar': false, 'editorV2FavoritesVertical': false, 'editorV2FloatingPageNavigation': false, 'editorV2ShowFavoritesShowcase': true, 'editorV2ShowNoteSwitcher': true, 'editorV2RememberLastPage': true, 'editorV2CompactFullscreenToolbar': true, 'timerAlertEnabled': true, 'showTitleBarTimer': true, 'showTitleBarSearch': true, 'editorV2ShowTabs': false, 'editorV2ToolbarCollapsed': false, 'editorV2FavoriteCollapsed': false, 'editorV2CalculatorCollapsed': false, 'floatingTimerCollapsed': false, 'editorV2ToolbarDimensionsLocked': false, 'byocAutoSync': false,
   };
 
   static const doubleDefaults = <String, double>{
@@ -39,10 +39,12 @@ class SnoteSettings extends ChangeNotifier {
     'editorV2ToolbarMarginTop': 0.0,
     'editorV2ToolbarMarginRight': 0.0,
     'editorV2ToolbarMarginBottom': 0.0,
-    'editorV2ToolbarPaddingLeft': 2.0,
-    'editorV2ToolbarPaddingTop': 1.0,
-    'editorV2ToolbarPaddingRight': 2.0,
-    'editorV2ToolbarPaddingBottom': 1.0,
+    'editorV2ToolbarPaddingLeft': 0.0,
+    'editorV2ToolbarPaddingTop': 0.0,
+    'editorV2ToolbarPaddingRight': 0.0,
+    'editorV2ToolbarPaddingBottom': 0.0,
+    'toolShowcaseWidth': 230.0,
+    'toolShowcaseHeight': 300.0,
   };
 
   static const stringDefaults = <String, String>{
