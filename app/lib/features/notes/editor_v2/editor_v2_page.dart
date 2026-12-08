@@ -6694,7 +6694,12 @@ class _EditorV2PageState extends State<EditorV2Page>
     setState(() => _fullScreenMode = !_fullScreenMode);
     unawaited(SystemChrome.setEnabledSystemUIMode(
       _fullScreenMode ? SystemUiMode.immersiveSticky : SystemUiMode.edgeToEdge,
-    ));
+    ).then((_) {
+      if (!mounted) return;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _fitCanvasToViewport();
+      });
+    }));
   }
 
   void _toggleWatermarkCover() {
@@ -8767,6 +8772,7 @@ class _EditorV2PageState extends State<EditorV2Page>
                 final next = !_showPagePreview;
                 setState(() => _showPagePreview = next);
                 unawaited(_settings.setBool('showPagePreview', next));
+                _fitCanvasToViewport();
               },
               icon: Icon(
                 _showPagePreview ? Icons.view_sidebar_rounded : Icons.view_sidebar_outlined,
@@ -8848,6 +8854,7 @@ class _EditorV2PageState extends State<EditorV2Page>
                           final next = !_showPagePreview;
                           setState(() => _showPagePreview = next);
                           unawaited(_settings.setBool('showPagePreview', next));
+                          _fitCanvasToViewport();
                         }
                         break;
                       case 'undo':
