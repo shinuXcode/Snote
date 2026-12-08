@@ -22,7 +22,7 @@ Snotee is local-first. Notes are written to device-local SQLite and local files.
 
 The first BYOC milestone adds user-configured WebDAV storage for Nextcloud, ownCloud and compatible servers. The app can upload and restore a manually initiated encrypted notebook backup. The archive uses the existing PBKDF2-HMAC-SHA256 key derivation and AES-256-GCM authenticated encryption. WebDAV credentials are stored using the platform secure-storage facility.
 
-**Important: this is encrypted cloud backup/restore, not automatic live synchronization.** Restore currently imports notes as copies so it does not overwrite existing local work. Automatic multi-device sync requires a durable change journal, stable vault/device identifiers, conditional remote revisions, safe conflict resolution and cross-device tests. See `docs/byoc-storage.md`.
+**BYOC sync milestone:** The app now includes encrypted per-note snapshots, revision-checked cloud manifests, conflict-copy preservation, opt-in automatic sync, and storage adapters for WebDAV, Google Drive, Dropbox and OneDrive. Provider OAuth access tokens are currently entered manually and must be refreshed when they expire. Conflicts are preserved as separate notes rather than merged stroke-by-stroke; see `docs/byoc-storage.md` for exact behavior and remaining limitations.
 
 The user chooses and pays for their own storage provider. Snotee does not proxy or host notebook files. Provider accounts, quotas, API terms and availability are controlled by the provider.
 

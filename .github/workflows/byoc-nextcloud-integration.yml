@@ -1,0 +1,58 @@
+name: BYOC Nextcloud Integration
+
+on:
+  pull_request:
+    paths:
+      - "app/lib/data/cloud/**"
+      - "app/lib/data/local/notebook_transfer_service.dart"
+      - "app/lib/data/local/note_repository.dart"
+      - "app/test/webdav_nextcloud_integration_test.dart"
+      - ".github/workflows/byoc-nextcloud-integration.yml"
+  push:
+    branches: [main]
+    paths:
+      - "app/lib/data/cloud/**"
+      - "app/lib/data/local/notebook_transfer_service.dart"
+      - "app/lib/data/local/note_repository.dart"
+      - "app/test/webdav_nextcloud_integration_test.dart"
+      - ".github/workflows/byoc-nextcloud-integration.yml"
+
+jobs:
+  nextcloud-webdav:
+    runs-on: ubuntu-latest
+    services:
+      nextcloud:
+        image: nextcloud:apache
+        env:
+          SQLITE_DATABASE: nextcloud
+          NEXTCLOUD_ADMIN_USER: admin
+          NEXTCLOUD_ADMIN_PASSWORD: integration-test-password
+        ports:
+          - 8080:80
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Wait for Nextcloud installation
+        run: |
+          for attempt in $(seq 1 90); do
+            if curl --fail --silent http://127.0.0.1:8080/status.php | grep -q '"installed":true'; then
+              echo "Nextcloud is ready"
+              exit 0
+            fi
+            sleep 5
+          done
+          docker logs "$(docker ps -q --filter ancestor=nextcloud:apache | head -n 1)" || true
+          echo "Nextcloud did not become ready in time"
+          exit 1
+      - name: Run real Nextcloud WebDAV integration test
+        working-directory: app
+        env:
+          SNOTEE_NEXTCLOUD_WEBDAV_URL: http://127.0.0.1:8080/remote.php/dav/files/admin/
+          SNOTEE_NEXTCLOUD_USERNAME: admin
+          SNOTEE_NEXTCLOUD_PASSWORD: integration-test-password
+        run: |
+          flutter pub get
+          flutter test test/webdav_nextcloud_integration_test.dart

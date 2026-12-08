@@ -73,15 +73,18 @@ class NoteRepository {
     String title = 'Untitled note',
     String? folderId,
     String noteType = 'handwriting',
+    String? id,
+    int? createdAt,
+    int? updatedAt,
   }) async {
     final now = DateTime.now().millisecondsSinceEpoch;
     final note = LocalNote(
-      id: _uuid.v4(),
+      id: id ?? _uuid.v4(),
       title: title.trim().isEmpty ? 'Untitled note' : title.trim(),
       folderId: folderId,
       noteType: noteType,
-      createdAt: now,
-      updatedAt: now,
+      createdAt: createdAt ?? now,
+      updatedAt: updatedAt ?? now,
       version: 1,
     );
 
@@ -207,15 +210,16 @@ class NoteRepository {
 
   Future<void> saveContent(
     String id,
-    Map<String, Object?> content,
-  ) async {
+    Map<String, Object?> content, {
+    bool preserveUpdatedAt = false,
+  }) async {
     final encoded = await compute(_encodeNoteContent, content);
     final db = await _db;
 
     await db.transaction((tx) async {
       final rows = await tx.query(
         'notes',
-        columns: ['version'],
+        columns: ['version', 'updated_at'],
         where: 'id = ? AND owner_id = ?',
         whereArgs: [id, SnoteAccountScope.ownerId],
         limit: 1,
@@ -230,7 +234,9 @@ class NoteRepository {
         {
           'owner_id': SnoteAccountScope.ownerId,
           'content_json': encoded,
-          'updated_at': DateTime.now().millisecondsSinceEpoch,
+          'updated_at': preserveUpdatedAt
+              ? (rows.first['updated_at'] as num?)?.toInt() ?? DateTime.now().millisecondsSinceEpoch
+              : DateTime.now().millisecondsSinceEpoch,
           'version': currentVersion + 1,
             'deleted_at': null,
         },
@@ -238,6 +244,37 @@ class NoteRepository {
         whereArgs: [id, SnoteAccountScope.ownerId],
       );
 
+    });
+  }
+
+  /// Updates note metadata from a verified remote snapshot while preserving
+  /// the stable note ID. Content is applied separately after archive validation.
+  Future<void> updateFromSync({
+    required String id,
+    required String title,
+    required String? folderId,
+    required String noteType,
+    required int updatedAt,
+    required bool isFavorite,
+  }) async {
+    final db = await _db;
+    await db.transaction((tx) async {
+      final changed = await tx.update(
+        'notes',
+        {
+          'title': title,
+          'folder_id': folderId,
+          'note_type': noteType,
+          'updated_at': updatedAt,
+          'is_favorite': isFavorite ? 1 : 0,
+          'deleted_at': null,
+        },
+        where: 'id = ? AND owner_id = ?',
+        whereArgs: [id, SnoteAccountScope.ownerId],
+      );
+      if (changed == 0) {
+        throw StateError('The note to update no longer exists.');
+      }
     });
   }
 
