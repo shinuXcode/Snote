@@ -1,6 +1,6 @@
 # Snotee Privacy and Data Ownership
 
-This document describes the intended data flow for the current Snotee local-first release and its BYOC synchronization milestone. Check the installed version and release notes because behavior can change between releases.
+This document describes the intended data flow for the current Snotee local-first release and its first BYOC WebDAV milestone. Check the installed version and release notes because behavior can change between releases.
 
 ## No Snotee account
 
@@ -15,17 +15,15 @@ Snotee does not require a Snotee account, login, central user database or Snotee
 
 ## Bring Your Own Cloud (BYOC)
 
-When a user explicitly configures user-owned storage, Snotee can synchronize encrypted note snapshots with Nextcloud/ownCloud/WebDAV, Google Drive, Dropbox or Microsoft OneDrive.
+When a user explicitly configures a WebDAV provider, Snotee can upload a manually requested encrypted notebook backup to that user's server.
 
 - The user chooses the provider and owns the provider account.
-- WebDAV uses a provider-generated app password; Google Drive, Dropbox and OneDrive use OAuth access tokens.
-- Provider credentials and optional remembered sync passwords are stored through the platform secure-storage plugin.
-- Note snapshots use PBKDF2-HMAC-SHA256 and AES-256-GCM before upload.
-- The shared manifest contains note IDs, hashes, revision paths, timestamps and device IDs, but not note titles or note content.
-- Automatic sync is opt-in and runs after note saves and app open/resume when the user has chosen secure password storage.
-- Simultaneous edits are preserved as separate conflict copies; Snotee does not perform collaborative stroke-level merging.
-- Note deletions are represented by tombstones. Previous encrypted snapshots are retained as recovery history.
-- Google Drive, Dropbox and OneDrive currently require manually supplied OAuth access tokens. Built-in sign-in and refresh-token renewal are not included, so tokens may need replacing when they expire.
+- The app uses a provider-generated app password rather than asking for the provider's primary password.
+- WebDAV credentials are stored through the platform secure-storage plugin.
+- Notebook archives use PBKDF2-HMAC-SHA256 and AES-256-GCM before upload.
+- The notebook encryption password is entered by the user and is not recoverable by Snotee.
+- Restore imports notes as copies to avoid silently replacing existing local notes.
+- The current BYOC milestone is manual backup/restore, not automatic live sync.
 
 ## Information visible to the storage provider
 

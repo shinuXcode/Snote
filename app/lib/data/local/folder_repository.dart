@@ -69,7 +69,6 @@ class FolderRepository {
     String? parentId,
     int colorValue = defaultFolderColor,
     String iconKey = 'folder',
-    String? id,
   }) async {
     final normalizedName = name.trim();
     if (normalizedName.isEmpty) {
@@ -79,7 +78,7 @@ class FolderRepository {
     final db = await _db;
     final now = DateTime.now().millisecondsSinceEpoch;
     final folder = LocalFolder(
-      id: id ?? _uuid.v4(),
+      id: _uuid.v4(),
       parentId: parentId,
       name: normalizedName,
       colorValue: colorValue,
@@ -110,44 +109,6 @@ class FolderRepository {
       });
     });
     return folder;
-  }
-
-  /// Applies folder metadata from a verified sync snapshot, keeping its ID stable.
-  Future<void> updateFromSync({
-    required String id,
-    required String name,
-    required String? parentId,
-    required int colorValue,
-    required String iconKey,
-    required int sortOrder,
-    required bool isFavorite,
-  }) async {
-    final normalizedName = name.trim();
-    if (normalizedName.isEmpty) {
-      throw ArgumentError.value(name, 'name', 'Folder name cannot be empty.');
-    }
-    final db = await _db;
-    await db.transaction((tx) async {
-      if (parentId != null) await _requireActiveFolder(tx, parentId);
-      final changed = await tx.update(
-        'folders',
-        {
-          'parent_id': parentId,
-          'name': normalizedName,
-          'color_value': colorValue,
-          'icon_key': _normalizeIconKey(iconKey),
-          'sort_order': sortOrder,
-          'is_favorite': isFavorite ? 1 : 0,
-          'updated_at': DateTime.now().millisecondsSinceEpoch,
-          'deleted_at': null,
-        },
-        where: 'id = ? AND owner_id = ?',
-        whereArgs: [id, SnoteAccountScope.ownerId],
-      );
-      if (changed == 0) {
-        throw StateError('The folder to update no longer exists.');
-      }
-    });
   }
 
   Future<List<LocalFolder>> list({String? parentId}) async {

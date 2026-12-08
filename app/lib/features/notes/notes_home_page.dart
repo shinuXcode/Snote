@@ -7,7 +7,6 @@ import 'package:receive_sharing_intent/receive_sharing_intent.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/settings/app_settings.dart';
-import '../../data/cloud/cloud_sync_coordinator.dart';
 import '../../data/local/folder_repository.dart';
 import '../../data/local/file_document_repository.dart';
 import '../../data/local/note_repository.dart';
@@ -40,7 +39,7 @@ class NotesHomePage extends StatefulWidget {
   State<NotesHomePage> createState() => _NotesHomePageState();
 }
 
-class _NotesHomePageState extends State<NotesHomePage> with WidgetsBindingObserver {
+class _NotesHomePageState extends State<NotesHomePage> {
   static const int _databasePageSize = 100;
 
   final _notes = NoteRepository();
@@ -80,7 +79,6 @@ class _NotesHomePageState extends State<NotesHomePage> with WidgetsBindingObserv
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addObserver(this);
     _folderSort = SnoteSettings.instance.getString('folderSort');
     _gridView = SnoteSettings.instance.getBool('notebookGridView');
     _sidebarCollapsed =
@@ -88,7 +86,6 @@ class _NotesHomePageState extends State<NotesHomePage> with WidgetsBindingObserv
     _search.addListener(_onSearchChanged);
     unawaited(_initializeIncomingShareListener());
     unawaited(_load());
-    unawaited(CloudSyncCoordinator.instance.requestSync(reason: 'app opened'));
   }
 
   Future<void> _initializeIncomingShareListener() async {
@@ -521,9 +518,11 @@ class _NotesHomePageState extends State<NotesHomePage> with WidgetsBindingObserv
       }
       debugPrint('[Snotee][Navigation] push dedicated new-note route noteId=${note.id}');
       await Navigator.of(context).push<void>(
-        MaterialPageRoute<void>(
+        PageRouteBuilder<void>(
           settings: RouteSettings(name: '/new-note/${note.id}'),
-          builder: (_) => NewNoteRoute(note: note),
+          transitionDuration: Duration.zero,
+          reverseTransitionDuration: Duration.zero,
+          pageBuilder: (_, __, ___) => NewNoteRoute(note: note),
         ),
       );
       debugPrint('[Snotee][Navigation] dedicated new-note route returned noteId=${note.id}');
@@ -565,9 +564,11 @@ class _NotesHomePageState extends State<NotesHomePage> with WidgetsBindingObserv
     if (!_usesSplitWorkspace(context)) {
       await Navigator.push(
         context,
-        MaterialPageRoute(
+        PageRouteBuilder<void>(
           settings: RouteSettings(name: '/snotee/editor/${note.id}'),
-          builder: (_) => _noteContentPage(note),
+          transitionDuration: Duration.zero,
+          reverseTransitionDuration: Duration.zero,
+          pageBuilder: (_, __, ___) => _noteContentPage(note),
         ),
       );
       await _load();
@@ -1855,15 +1856,7 @@ class _NotesHomePageState extends State<NotesHomePage> with WidgetsBindingObserv
   }
 
   @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) {
-      unawaited(CloudSyncCoordinator.instance.requestSync(reason: 'notebook resumed'));
-    }
-  }
-
-  @override
   void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
     _searchDebounce?.cancel();
     _search.removeListener(_onSearchChanged);
     _search.dispose();

@@ -128,66 +128,6 @@ class WebDavClient {
     }
   }
 
-  /// Reads a file and its server revision (ETag). A missing file returns null.
-  Future<WebDavFile?> readFile(String relativePath) async {
-    _validatePath(relativePath);
-    final response = await _send('GET', _resource(relativePath));
-    if (response.statusCode == 404) return null;
-    if (response.statusCode != 200) {
-      throw WebDavException('WebDAV download failed (HTTP \${response.statusCode}).', response.statusCode);
-    }
-    return WebDavFile(
-      bytes: Uint8List.fromList(response.bodyBytes),
-      revision: response.headers['etag'],
-    );
-  }
-
-  /// Writes a file using conditional HTTP headers to prevent lost updates.
-  Future<String?> writeFile(
-    String relativePath,
-    List<int> bytes, {
-    String? expectedRevision,
-    bool createOnly = false,
-  }) async {
-    _validatePath(relativePath);
-    if (expectedRevision != null && createOnly) {
-      throw ArgumentError('Choose either an expected revision or create-only mode.');
-    }
-    final parts = relativePath.split('/').where((part) => part.isNotEmpty).toList();
-    if (parts.length > 1) {
-      await _ensureCollections(parts.take(parts.length - 1).join('/'));
-    }
-    final headers = <String, String>{
-      'Content-Type': 'application/octet-stream',
-      if (expectedRevision != null) 'If-Match': expectedRevision,
-      // RFC 4918 uses the WebDAV If header for entity-tag conditions. Some
-      // WebDAV servers ignore the HTTP If-Match header on PUT.
-      if (expectedRevision != null) 'If': '([$expectedRevision])',
-      if (createOnly) 'If-None-Match': '*',
-    };
-    final response = await _send(
-      'PUT',
-      _resource(relativePath),
-      headers: headers,
-      body: bytes,
-    );
-    if (response.statusCode == 409 || response.statusCode == 412) {
-      throw WebDavException('The remote file changed on another device. Sync again to resolve the conflict.', response.statusCode);
-    }
-    if (response.statusCode != 200 && response.statusCode != 201 && response.statusCode != 204) {
-      throw WebDavException('WebDAV upload failed (HTTP \${response.statusCode}).', response.statusCode);
-    }
-    return response.headers['etag'];
-  }
-
-  void _validatePath(String relativePath) {
-    if (relativePath.trim().isEmpty ||
-        relativePath.startsWith('/') ||
-        relativePath.split('/').any((part) => part == '..' || part == '.')) {
-      throw ArgumentError('Invalid WebDAV file path.');
-    }
-  }
-
   Future<Uint8List> download(String relativePath) async {
     if (relativePath.trim().isEmpty || relativePath.split('/').contains('..')) {
       throw ArgumentError('Invalid WebDAV file path.');
@@ -208,13 +148,6 @@ class WebDavClient {
   }
 
   Future<void> close() async => _client.close();
-}
-
-class WebDavFile {
-  const WebDavFile({required this.bytes, this.revision});
-
-  final Uint8List bytes;
-  final String? revision;
 }
 
 class WebDavException implements Exception {
