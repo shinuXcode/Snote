@@ -632,7 +632,9 @@ class _EditorV2PageState extends State<EditorV2Page>
     // Warm the pages adjacent to the restored/current page only after the
     // first interactive frame. This keeps initial editor paint responsive.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _warmAdjacentPdfPages(_page);
+      if (!mounted) return;
+      _fitCanvasToViewport();
+      _warmAdjacentPdfPages(_page);
     });
     debugPrint(
       '[Snote][EditorV2] document ready noteId=${widget.note.id} '
