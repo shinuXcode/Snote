@@ -8769,6 +8769,7 @@ class _EditorV2PageState extends State<EditorV2Page>
   @override
   Widget build(BuildContext context) {
     final titleBarToolKeys = _toolKeysForLocation('titleBar');
+    final compactHeader = MediaQuery.sizeOf(context).width < 600;
     final titleBarToolButtons = titleBarToolKeys
         .map((key) => _buildPlacedToolButton(key, 'titleBar'))
         .toList();
@@ -8784,7 +8785,8 @@ class _EditorV2PageState extends State<EditorV2Page>
         toolbarHeight: 48,
         title: Row(
           children: [
-            IconButton(
+            if (!compactHeader)
+              IconButton(
               visualDensity: VisualDensity.compact,
               padding: EdgeInsets.zero,
               constraints: const BoxConstraints.tightFor(width: 27, height: 30),
@@ -8799,7 +8801,7 @@ class _EditorV2PageState extends State<EditorV2Page>
                 size: 18,
               ),
             ),
-            if (!_settings.getBool('showUndoOnRight'))
+            if (!compactHeader && !_settings.getBool('showUndoOnRight'))
               IconButton(
                 visualDensity: VisualDensity.compact,
                 padding: EdgeInsets.zero,
@@ -8808,7 +8810,7 @@ class _EditorV2PageState extends State<EditorV2Page>
                 onPressed: _undoStack.isEmpty ? null : _undo,
                 icon: const Icon(Icons.undo_rounded, size: 18),
               ),
-            if (!_settings.getBool('showUndoOnRight'))
+            if (!compactHeader && !_settings.getBool('showUndoOnRight'))
               IconButton(
                 visualDensity: VisualDensity.compact,
                 padding: EdgeInsets.zero,
@@ -8818,7 +8820,7 @@ class _EditorV2PageState extends State<EditorV2Page>
                 icon: const Icon(Icons.redo_rounded, size: 18),
               ),
             SizedBox(
-              width: math.min(280.0, MediaQuery.sizeOf(context).width * .38),
+              width: math.min(compactHeader ? MediaQuery.sizeOf(context).width - 112 : 280.0, MediaQuery.sizeOf(context).width * (compactHeader ? .72 : .38)),
               child: DragTarget<Object>(
                 onAcceptWithDetails: (details) => unawaited(
                   _moveDroppedTool(details.data, 'titleBar'),
@@ -8861,7 +8863,74 @@ class _EditorV2PageState extends State<EditorV2Page>
               ),
           ],
         ),
-        actions: [
+        actions: compactHeader
+            ? [
+                PopupMenuButton<String>(
+                  tooltip: 'Editor controls',
+                  onSelected: (value) {
+                    switch (value) {
+                      case 'pageSidebar':
+                        final next = !_showPagePreview;
+                        setState(() => _showPagePreview = next);
+                        unawaited(_settings.setBool('showPagePreview', next));
+                        break;
+                      case 'undo':
+                        if (_undoStack.isNotEmpty) _undo();
+                        break;
+                      case 'redo':
+                        if (_redoStack.isNotEmpty) _redo();
+                        break;
+                      case 'tabs':
+                        _toggleTabsBar();
+                        break;
+                      case 'timer':
+                        setState(() => _showFloatingTimer = true);
+                        break;
+                      case 'webSearch':
+                        unawaited(SnoteWebSearchPanel.show(context));
+                        break;
+                      case 'screenshot':
+                        unawaited(_captureScreenToCanvas());
+                        break;
+                      case 'template':
+                        unawaited(_chooseTemplate());
+                        break;
+                      case 'format':
+                        unawaited(_showPageFormatSettings());
+                        break;
+                      default:
+                        _onMenuSelected(value);
+                    }
+                  },
+                  itemBuilder: (_) => [
+                    PopupMenuItem(value: 'pageSidebar', child: Text(_showPagePreview ? 'Hide page thumbnails' : 'Show page thumbnails')),
+                    const PopupMenuItem(value: 'undo', child: Text('Undo')),
+                    const PopupMenuItem(value: 'redo', child: Text('Redo')),
+                    PopupMenuItem(value: 'tabs', child: Text(_showTabsBar ? 'Hide note tabs' : 'Show note tabs')),
+                    const PopupMenuDivider(),
+                    const PopupMenuItem(value: 'template', child: Text('Page template')),
+                    const PopupMenuItem(value: 'format', child: Text('Page dimensions and background')),
+                    const PopupMenuItem(value: 'timer', child: Text('Timer and stopwatch')),
+                    const PopupMenuItem(value: 'webSearch', child: Text('Web search')),
+                    const PopupMenuItem(value: 'screenshot', child: Text('Capture screenshot')),
+                    PopupMenuItem(value: 'fullscreen', child: Text(_fullScreenMode ? 'Exit full screen' : 'Enter full screen')),
+                    PopupMenuItem(value: 'readingMode', child: Text(_readingMode ? 'Exit reading mode' : 'Reading mode')),
+                    const PopupMenuItem(value: 'image', child: Text('Insert image')),
+                    const PopupMenuItem(value: 'clipboardImage', child: Text('Paste screenshot')),
+                    const PopupMenuItem(value: 'noteSwitcher', child: Text('Switch note')),
+                    const PopupMenuItem(value: 'calculator', child: Text('Scientific calculator')),
+                    const PopupMenuItem(value: 'toolbarLayout', child: Text('Toolbar size and spacing')),
+                    const PopupMenuItem(value: 'smartPages', child: Text('Smart Pages library')),
+                    const PopupMenuItem(value: 'pageSettings', child: Text('Note page settings')),
+                    const PopupMenuItem(value: 'appSettings', child: Text('App settings')),
+                    const PopupMenuDivider(),
+                    const PopupMenuItem(value: 'save', child: Text('Save note now')),
+                    const PopupMenuItem(value: 'export', child: Text('Export to PDF')),
+                  ],
+                  icon: const Icon(Icons.more_vert_rounded),
+                ),
+              ]
+            : [
           if (_settings.getBool('showUndoOnRight')) ...[
             IconButton(
               visualDensity: VisualDensity.compact,
@@ -9019,7 +9088,7 @@ class _EditorV2PageState extends State<EditorV2Page>
   Widget _buildEditorLayout() {
     final sidebarWidth = MediaQuery.sizeOf(context).width >= 900 ? 216.0 : 172.0;
     final previewOnRight = _settings.getString('editorV2PagePreviewSide') == 'right';
-    final showPreview = _showPagePreview && !_fullScreenMode;
+    final showPreview = _showPagePreview && !_fullScreenMode && MediaQuery.sizeOf(context).width >= 600;
     final viewport = Expanded(
       child: Stack(
         clipBehavior: Clip.none,
