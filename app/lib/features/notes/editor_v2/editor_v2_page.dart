@@ -6930,8 +6930,18 @@ class _EditorV2PageState extends State<EditorV2Page>
     Color? color,
   }) {
     final glyphColor = color ?? Theme.of(context).colorScheme.onSurface;
-    // One shared glyph renderer keeps the same tool recognizable in the
-    // toolbar, pencase, title bar and draggable feedback.
+    if (tool.isShape) {
+      return SizedBox(
+        width: size,
+        height: size,
+        child: CustomPaint(
+          painter: _EditorV2ShapePreviewPainter(
+            shape: tool.name,
+            color: glyphColor,
+          ),
+        ),
+      );
+    }
     return SnoteToolGlyph(tool: tool, color: glyphColor, size: size);
   }
 
@@ -10020,36 +10030,6 @@ class _EditorV2ToolPickerState extends State<_EditorV2ToolPicker> {
     return 'Shapes & diagrams';
   }
 
-  IconData _pickerIcon(CanvasTool tool) {
-    return switch (tool) {
-      CanvasTool.ballpoint => Icons.edit_rounded,
-      CanvasTool.fountain => Icons.draw_rounded,
-      CanvasTool.pencil => Icons.create_rounded,
-      CanvasTool.highlighter => Icons.brush_rounded,
-      CanvasTool.marker => Icons.border_color_rounded,
-      CanvasTool.brush => Icons.format_paint_rounded,
-      CanvasTool.eraser => Icons.cleaning_services_rounded,
-      CanvasTool.pixelEraser => Icons.auto_fix_normal_rounded,
-      CanvasTool.lasso => Icons.gesture_rounded,
-      CanvasTool.fill => Icons.format_color_fill_rounded,
-      CanvasTool.sticker => Icons.emoji_emotions_outlined,
-      CanvasTool.ruler => Icons.straighten_rounded,
-      CanvasTool.compass || CanvasTool.protractor => Icons.architecture_rounded,
-      CanvasTool.divider => Icons.vertical_distribute_rounded,
-      _ when tool.name.toLowerCase().contains('chart') ||
-          tool.name == 'histogram' ||
-          tool.name == 'pieChart' => Icons.bar_chart_rounded,
-      _ when tool.name.toLowerCase().contains('cell') ||
-          tool.name.toLowerCase().contains('dna') ||
-          tool.name.toLowerCase().contains('neuron') => Icons.biotech_rounded,
-      _ when tool.name.toLowerCase().contains('circuit') ||
-          tool.name.toLowerCase().contains('voltage') ||
-          tool.name.toLowerCase().contains('transistor') => Icons.electrical_services_rounded,
-      _ when tool.name.toLowerCase().contains('flowchart') => Icons.account_tree_rounded,
-      _ => Icons.category_outlined,
-    };
-  }
-
   Widget _toolPreview(CanvasTool tool) {
     final scheme = Theme.of(context).colorScheme;
     if (tool.isShape) {
@@ -10064,19 +10044,7 @@ class _EditorV2ToolPickerState extends State<_EditorV2ToolPicker> {
         ),
       );
     }
-    if (const <CanvasTool>{
-      CanvasTool.ballpoint,
-      CanvasTool.fountain,
-      CanvasTool.pencil,
-      CanvasTool.highlighter,
-      CanvasTool.marker,
-      CanvasTool.brush,
-      CanvasTool.eraser,
-      CanvasTool.pixelEraser,
-    }.contains(tool)) {
-      return SnoteToolGlyph(tool: tool, color: scheme.primary, size: 23);
-    }
-    return Icon(_pickerIcon(tool), size: 23, color: scheme.primary);
+    return SnoteToolGlyph(tool: tool, color: scheme.primary, size: 23);
   }
 
   @override
