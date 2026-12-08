@@ -22,7 +22,7 @@ class SnoteSettings extends ChangeNotifier {
     'turnOffPush': false, 'pageSwipe': true, 'autoAddPage': true,
     'securePagePreviews': false, 'eInk': false, 'grayscaleEInk': true, 'reduceMotion': false,
     'welcomeGuideSeen': false, 'notebookGridView': true,
-    'notebookSidebarCollapsed': false, 'editorV2FloatingToolbar': false, 'editorV2FavoritesVertical': false, 'editorV2FloatingPageNavigation': false, 'editorV2ShowFavoritesShowcase': true, 'editorV2ShowNoteSwitcher': true, 'editorV2RememberLastPage': true, 'editorV2CompactFullscreenToolbar': true, 'timerAlertEnabled': true, 'showTitleBarTimer': true, 'showTitleBarSearch': true, 'editorV2ShowTabs': false, 'editorV2ToolbarCollapsed': false, 'editorV2FavoriteCollapsed': false, 'editorV2CalculatorCollapsed': false, 'floatingTimerCollapsed': false, 'editorV2ToolbarDimensionsLocked': false,
+    'notebookSidebarCollapsed': false, 'editorV2FloatingToolbar': false, 'editorV2FavoritesVertical': false, 'editorV2FloatingPageNavigation': false, 'editorV2ShowFavoritesShowcase': true, 'editorV2ShowNoteSwitcher': true, 'editorV2RememberLastPage': true, 'editorV2CompactFullscreenToolbar': true, 'timerAlertEnabled': true, 'showTitleBarTimer': true, 'showTitleBarSearch': true, 'editorV2ShowTabs': true, 'editorV2ToolbarCollapsed': false, 'editorV2FavoriteCollapsed': false, 'editorV2CalculatorCollapsed': false, 'floatingTimerCollapsed': false, 'editorV2ToolbarDimensionsLocked': false,
   };
 
   static const doubleDefaults = <String, double>{
@@ -98,6 +98,11 @@ class SnoteSettings extends ChangeNotifier {
     for (final entry in boolDefaults.entries) {
       final raw = persisted['snote.setting.${entry.key}'];
       if (raw != null) _values[entry.key] = raw == 'true';
+    }
+    // Enable history tabs for existing users without overriding an explicit preference.
+    if (!persisted.containsKey('snote.setting.editorV2ShowTabs')) {
+      _values['editorV2ShowTabs'] = true;
+      await _storage.write(key: 'snote.setting.editorV2ShowTabs', value: 'true');
     }
     for (final entry in doubleDefaults.entries) {
       final raw = persisted['snote.setting.${entry.key}'];
