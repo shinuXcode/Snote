@@ -150,7 +150,6 @@ class SnoteToolGlyph extends StatelessWidget {
         return Icons.view_in_ar_outlined;
       case CanvasTool.cylinder:
       case CanvasTool.cone:
-      case CanvasTool.pyramid:
         return Icons.change_history_rounded;
       case CanvasTool.arc:
       case CanvasTool.semicircle:
@@ -168,9 +167,7 @@ class SnoteToolGlyph extends StatelessWidget {
       case CanvasTool.callout:
         return Icons.chat_bubble_outline_rounded;
       case CanvasTool.spring:
-      case CanvasTool.waveform:
       case CanvasTool.waveFront:
-      case CanvasTool.sineWave:
       case CanvasTool.projectilePath:
       case CanvasTool.tangentGraph:
         return Icons.multiline_chart_rounded;
@@ -202,13 +199,6 @@ class SnoteToolGlyph extends StatelessWidget {
       case CanvasTool.magneticField:
       case CanvasTool.photonSymbol:
         return Icons.science_outlined;
-      case CanvasTool.atom:
-      case CanvasTool.molecule:
-      case CanvasTool.benzeneRing:
-      case CanvasTool.beaker:
-      case CanvasTool.testTube:
-      case CanvasTool.conicalFlask:
-      case CanvasTool.orbital:
       case CanvasTool.ionSymbol:
       case CanvasTool.ionicBond:
       case CanvasTool.covalentBond:
@@ -217,12 +207,7 @@ class SnoteToolGlyph extends StatelessWidget {
       case CanvasTool.aminoAcid:
       case CanvasTool.proteinSymbol:
         return Icons.biotech_outlined;
-      case CanvasTool.animalCell:
-      case CanvasTool.plantCell:
-      case CanvasTool.dnaHelix:
-      case CanvasTool.neuron:
       case CanvasTool.leaf:
-      case CanvasTool.microscope:
       case CanvasTool.chloroplast:
       case CanvasTool.mitochondrion:
       case CanvasTool.ribosome:
@@ -255,29 +240,19 @@ class SnoteToolGlyph extends StatelessWidget {
       case CanvasTool.derivativeSymbol:
         return Icons.functions_rounded;
       case CanvasTool.documentStack:
-      case CanvasTool.flowchartDocument:
         return Icons.description_outlined;
       case CanvasTool.databaseCylinder:
-      case CanvasTool.flowchartDatabase:
         return Icons.storage_outlined;
       case CanvasTool.serverRack:
         return Icons.dns_outlined;
-      case CanvasTool.networkGraph:
-      case CanvasTool.networkNode:
-      case CanvasTool.networkLink:
       case CanvasTool.vennDiagram:
         return Icons.hub_outlined;
       case CanvasTool.wifiSymbol:
         return Icons.wifi_rounded;
       case CanvasTool.batterySymbol:
         return Icons.battery_full_rounded;
-      case CanvasTool.gear:
-      case CanvasTool.gearTrain:
-      case CanvasTool.magnet:
         return Icons.settings_outlined;
-      case CanvasTool.stopwatch:
         return Icons.timer_outlined;
-      case CanvasTool.thermometer:
         return Icons.thermostat_outlined;
       case CanvasTool.sticker:
         return Icons.sticky_note_2_outlined;
