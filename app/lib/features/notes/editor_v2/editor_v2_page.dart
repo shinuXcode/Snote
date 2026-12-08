@@ -237,6 +237,7 @@ class _EditorV2PageState extends State<EditorV2Page>
   bool _compactFloatingToolbar = false;
   bool _favoritesVertical = false;
   bool _fitInitialized = false;
+  Size? _lastViewportSize;
   bool _exporting = false;
   String _toolbarDock = 'top';
   String? _loadError;
@@ -409,9 +410,27 @@ class _EditorV2PageState extends State<EditorV2Page>
     _fitInitialized = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      final availableWidth = MediaQuery.sizeOf(context).width - 30;
-      final scale = (availableWidth / _pageWidth).clamp(.32, 1.0).toDouble();
-      _transform.value = Matrix4.identity()..scale(scale);
+      _lastViewportSize = MediaQuery.sizeOf(context);
+      _fitCanvasToViewport();
+    });
+  }
+
+  @override
+  void didChangeMetrics() {
+    if (!mounted) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final nextSize = MediaQuery.sizeOf(context);
+      final previousSize = _lastViewportSize;
+      _lastViewportSize = nextSize;
+      final orientationChanged = previousSize != null &&
+          (previousSize.width > previousSize.height) !=
+              (nextSize.width > nextSize.height);
+      final windowWidthChanged = previousSize != null &&
+          (previousSize.width - nextSize.width).abs() > 180;
+      if (orientationChanged || windowWidthChanged) {
+        _fitCanvasToViewport();
+      }
     });
   }
 
@@ -6641,11 +6660,28 @@ class _EditorV2PageState extends State<EditorV2Page>
     _showCanvasHud();
   }
 
-  void _resetCanvasView() {
-    final availableWidth = MediaQuery.sizeOf(context).width -
-        (_showPagePreview && !_fullScreenMode ? 220 : 12);
-    final scale = (availableWidth.clamp(260.0, _pageWidth) / _pageWidth).clamp(.15, 1.0).toDouble();
+  void _fitCanvasToViewport() {
+    final screen = MediaQuery.sizeOf(context);
+    final previewVisible =
+        _showPagePreview && !_fullScreenMode && screen.width >= 600;
+    final sidebarWidth = screen.width >= 900 ? 216.0 : 172.0;
+    final availableWidth = math.max(
+      260.0,
+      screen.width - (previewVisible ? sidebarWidth + 24 : 24),
+    );
+    final availableHeight = math.max(
+      260.0,
+      screen.height - (_fullScreenMode ? 24 : 120),
+    );
+    final scale = math.min(
+      availableWidth / _pageWidth,
+      availableHeight / _pageHeight,
+    ).clamp(.15, 1.0).toDouble();
     _transform.value = Matrix4.identity()..scale(scale);
+  }
+
+  void _resetCanvasView() {
+    _fitCanvasToViewport();
     setState(() {
       _viewportLocked = false;
       _panMode = false;
@@ -8769,7 +8805,7 @@ class _EditorV2PageState extends State<EditorV2Page>
   @override
   Widget build(BuildContext context) {
     final titleBarToolKeys = _toolKeysForLocation('titleBar');
-    final compactHeader = MediaQuery.sizeOf(context).width < 600;
+    final compactHeader = MediaQuery.sizeOf(context).width < 960;
     final titleBarToolButtons = titleBarToolKeys
         .map((key) => _buildPlacedToolButton(key, 'titleBar'))
         .toList();
@@ -8870,9 +8906,13 @@ class _EditorV2PageState extends State<EditorV2Page>
                   onSelected: (value) {
                     switch (value) {
                       case 'pageSidebar':
-                        final next = !_showPagePreview;
-                        setState(() => _showPagePreview = next);
-                        unawaited(_settings.setBool('showPagePreview', next));
+                        if (MediaQuery.sizeOf(context).width < 600) {
+                          _showPageSearch();
+                        } else {
+                          final next = !_showPagePreview;
+                          setState(() => _showPagePreview = next);
+                          unawaited(_settings.setBool('showPagePreview', next));
+                        }
                         break;
                       case 'undo':
                         if (_undoStack.isNotEmpty) _undo();
@@ -8903,7 +8943,12 @@ class _EditorV2PageState extends State<EditorV2Page>
                     }
                   },
                   itemBuilder: (_) => [
-                    PopupMenuItem(value: 'pageSidebar', child: Text(_showPagePreview ? 'Hide page thumbnails' : 'Show page thumbnails')),
+                    PopupMenuItem(
+                      value: 'pageSidebar',
+                      child: Text(MediaQuery.sizeOf(context).width < 600
+                          ? 'Jump to page'
+                          : _showPagePreview ? 'Hide page thumbnails' : 'Show page thumbnails'),
+                    ),
                     const PopupMenuItem(value: 'undo', child: Text('Undo')),
                     const PopupMenuItem(value: 'redo', child: Text('Redo')),
                     PopupMenuItem(value: 'tabs', child: Text(_showTabsBar ? 'Hide note tabs' : 'Show note tabs')),
