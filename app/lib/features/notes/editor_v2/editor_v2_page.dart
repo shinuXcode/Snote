@@ -6923,73 +6923,9 @@ class _EditorV2PageState extends State<EditorV2Page>
     Color? color,
   }) {
     final glyphColor = color ?? Theme.of(context).colorScheme.onSurface;
-    if (tool.isShape) {
-      return SizedBox(
-        width: size,
-        height: size,
-        child: CustomPaint(
-          painter: _EditorV2ShapePreviewPainter(
-            shape: tool.name,
-            color: glyphColor,
-          ),
-        ),
-      );
-    }
-    if (const <CanvasTool>{
-      CanvasTool.ballpoint,
-      CanvasTool.fountain,
-      CanvasTool.pencil,
-      CanvasTool.highlighter,
-      CanvasTool.marker,
-      CanvasTool.brush,
-      CanvasTool.eraser,
-      CanvasTool.pixelEraser,
-    }.contains(tool)) {
-      return SnoteToolGlyph(tool: tool, color: glyphColor, size: size);
-    }
-    return Icon(_toolIcon(tool), size: size, color: glyphColor);
-  }
-
-  IconData _toolIcon(CanvasTool tool) {
-    return switch (tool) {
-      CanvasTool.ballpoint => Icons.edit_rounded,
-      CanvasTool.fountain => Icons.draw_rounded,
-      CanvasTool.pencil => Icons.create_rounded,
-      CanvasTool.highlighter => Icons.brush_rounded,
-      CanvasTool.marker => Icons.border_color_rounded,
-      CanvasTool.brush => Icons.format_paint_rounded,
-      CanvasTool.eraser => Icons.cleaning_services_rounded,
-      CanvasTool.pixelEraser => Icons.auto_fix_normal_rounded,
-      CanvasTool.lasso => Icons.gesture_rounded,
-      CanvasTool.fill => Icons.format_color_fill_rounded,
-      CanvasTool.line || CanvasTool.dashedLine || CanvasTool.dottedLine => Icons.horizontal_rule_rounded,
-      CanvasTool.arrow || CanvasTool.vectorArrow => Icons.trending_flat_rounded,
-      CanvasTool.rectangle || CanvasTool.roundedRectangle => Icons.crop_square_rounded,
-      CanvasTool.ellipse || CanvasTool.circle => Icons.circle_outlined,
-      CanvasTool.triangle => Icons.change_history_rounded,
-      CanvasTool.diamond => Icons.diamond_outlined,
-      CanvasTool.star => Icons.star_border_rounded,
-      CanvasTool.ruler || CanvasTool.divider => Icons.straighten_rounded,
-      CanvasTool.compass || CanvasTool.protractor => Icons.architecture_rounded,
-      CanvasTool.sticker => Icons.emoji_emotions_outlined,
-      _ when tool.name.toLowerCase().contains('chart') || tool.name.toLowerCase().contains('histogram') => Icons.bar_chart_rounded,
-      _ when tool.name.toLowerCase().contains('graph') || tool.name.toLowerCase().contains('wave') || tool.name.toLowerCase().contains('parabola') || tool.name.toLowerCase().contains('sine') => Icons.show_chart_rounded,
-      _ when tool.name.toLowerCase().contains('axis') || tool.name.toLowerCase().contains('coordinate') || tool.name.toLowerCase().contains('vectorfield') => Icons.grid_on_rounded,
-      _ when tool.name.toLowerCase().contains('circuit') || tool.name.toLowerCase().contains('resistor') || tool.name.toLowerCase().contains('capacitor') || tool.name.toLowerCase().contains('battery') || tool.name.toLowerCase().contains('voltage') => Icons.electrical_services_rounded,
-      _ when tool.name.toLowerCase().contains('atom') || tool.name.toLowerCase().contains('molecule') || tool.name.toLowerCase().contains('benzene') || tool.name.toLowerCase().contains('orbital') || tool.name.toLowerCase().contains('chem') => Icons.science_rounded,
-      _ when tool.name.toLowerCase().contains('cell') || tool.name.toLowerCase().contains('dna') || tool.name.toLowerCase().contains('neuron') || tool.name.toLowerCase().contains('leaf') || tool.name.toLowerCase().contains('microscope') => Icons.biotech_rounded,
-      _ when tool.name.toLowerCase().contains('lens') || tool.name.toLowerCase().contains('mirror') || tool.name.toLowerCase().contains('ray') || tool.name.toLowerCase().contains('light') => Icons.light_mode_rounded,
-      _ when tool.name.toLowerCase().contains('force') || tool.name.toLowerCase().contains('pulley') || tool.name.toLowerCase().contains('spring') || tool.name.toLowerCase().contains('lever') || tool.name.toLowerCase().contains('plane') => Icons.precision_manufacturing_rounded,
-      _ when tool.name.toLowerCase().contains('table') || tool.name.toLowerCase().contains('grid') => Icons.table_chart_rounded,
-      _ when tool.name.toLowerCase().contains('timeline') => Icons.timeline_rounded,
-      _ when tool.name.toLowerCase().contains('checklist') => Icons.checklist_rounded,
-      _ when tool.name.toLowerCase().contains('gear') || tool.name.toLowerCase().contains('mechan') => Icons.settings_rounded,
-      _ when tool.name.toLowerCase().contains('thermometer') || tool.name.toLowerCase().contains('temperature') => Icons.device_thermostat_rounded,
-      _ when tool.name.toLowerCase().contains('stopwatch') || tool.name.toLowerCase().contains('timer') => Icons.timer_rounded,
-      _ when tool.isPen => Icons.edit_rounded,
-      _ when tool.isMeasurementTool => Icons.architecture_rounded,
-      _ => Icons.category_rounded,
-    };
+    // One shared glyph renderer keeps the same tool recognizable in the
+    // toolbar, pencase, title bar and draggable feedback.
+    return SnoteToolGlyph(tool: tool, color: glyphColor, size: size);
   }
 
   Widget _buildToolbarToolButton(CanvasTool tool) {
