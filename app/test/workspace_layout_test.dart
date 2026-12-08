@@ -4,13 +4,13 @@ import 'package:snote/features/notes/workspace_layout.dart';
 
 void main() {
   group('usesSplitNoteWorkspace', () {
-    test('Android tablet and split-screen windows use master-detail at 780px', () {
+    test('Android portrait stays focused; landscape tablet uses master-detail at 960px', () {
       expect(
-        usesSplitNoteWorkspace(platform: TargetPlatform.android, width: 779),
+        usesSplitNoteWorkspace(platform: TargetPlatform.android, width: 959),
         isFalse,
       );
       expect(
-        usesSplitNoteWorkspace(platform: TargetPlatform.android, width: 780),
+        usesSplitNoteWorkspace(platform: TargetPlatform.android, width: 960),
         isTrue,
       );
       expect(
