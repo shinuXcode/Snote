@@ -138,6 +138,76 @@ class _SettingsPageState extends State<SettingsPage> {
         _toggle('showTitleBarTimer', 'Show timer in title bar', 'Quick access to timer, alarm and stopwatch.'),
         _toggle('showTitleBarSearch', 'Show Google Search in title bar', 'Open Google Search in the in-app browser.'),
       ]),
+      if (_noteOnly) _group('Toolbox & Pen Showcase', [
+        _dimensionSlider(
+          icon: Icons.straighten_rounded,
+          key: 'editorV2ToolbarLength',
+          title: 'Toolbox length',
+          min: 160,
+          max: 900,
+          divisions: 74,
+          unit: 'px',
+        ),
+        _dimensionSlider(
+          icon: Icons.aspect_ratio_rounded,
+          key: 'editorV2ToolbarThickness',
+          title: 'Toolbox breadth',
+          min: 34,
+          max: 88,
+          divisions: 27,
+          unit: 'px',
+        ),
+        _dimensionSlider(
+          icon: Icons.view_agenda_outlined,
+          key: 'toolShowcaseWidth',
+          title: 'Pen showcase width',
+          min: 190,
+          max: 420,
+          divisions: 46,
+          unit: 'px',
+        ),
+        _dimensionSlider(
+          icon: Icons.height_rounded,
+          key: 'toolShowcaseHeight',
+          title: 'Pen showcase height',
+          min: 180,
+          max: 640,
+          divisions: 46,
+          unit: 'px',
+        ),
+        ListTile(
+          leading: const Icon(Icons.aspect_ratio_rounded),
+          title: const Text('Reset toolbox and showcase sizes'),
+          subtitle: const Text('Restore the default toolbox length, breadth and pen showcase dimensions.'),
+          trailing: const Icon(Icons.restart_alt_rounded),
+          onTap: () async {
+            await _settings.setDouble('editorV2ToolbarLength', 360);
+            await _settings.setDouble('editorV2ToolbarThickness', 34);
+            await _settings.setDouble('toolShowcaseWidth', 230);
+            await _settings.setDouble('toolShowcaseHeight', 300);
+          },
+        ),
+        ListTile(
+          leading: const Icon(Icons.space_dashboard_outlined),
+          title: const Text('Reset toolbox spacing'),
+          subtitle: const Text('Remove outer margin and inner padding around tools.'),
+          trailing: const Icon(Icons.restart_alt_rounded),
+          onTap: () async {
+            for (final key in const [
+              'editorV2ToolbarMarginLeft',
+              'editorV2ToolbarMarginTop',
+              'editorV2ToolbarMarginRight',
+              'editorV2ToolbarMarginBottom',
+              'editorV2ToolbarPaddingLeft',
+              'editorV2ToolbarPaddingTop',
+              'editorV2ToolbarPaddingRight',
+              'editorV2ToolbarPaddingBottom',
+            ]) {
+              await _settings.setDouble(key, 0);
+            }
+          },
+        ),
+      ]),
       if (_noteOnly) _group('Writing Operation', [
         _toggle('autoRecognition', 'Auto Recognition', 'Recognize a drawn shape after a short hold.'),
         _toggle('palmRejection', 'Palm rejection', 'Ignore accidental finger touches while writing with a stylus. Turn this off to allow finger drawing.'),
@@ -577,6 +647,42 @@ class _SettingsPageState extends State<SettingsPage> {
       ),
     ),
   );
+
+  Widget _dimensionSlider({
+    required IconData icon,
+    required String key,
+    required String title,
+    required double min,
+    required double max,
+    required int divisions,
+    required String unit,
+  }) {
+    final value = _settings.getDouble(key).clamp(min, max).toDouble();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(icon, size: 20),
+              const SizedBox(width: 12),
+              Expanded(child: Text(title, style: const TextStyle(fontWeight: FontWeight.w700))),
+              Text('${value.round()} $unit', style: Theme.of(context).textTheme.labelLarge),
+            ],
+          ),
+          Slider(
+            value: value,
+            min: min,
+            max: max,
+            divisions: divisions,
+            label: '${value.round()} $unit',
+            onChanged: (next) => unawaited(_settings.setDouble(key, next)),
+          ),
+        ],
+      ),
+    );
+  }
 
   Widget _toggle(String key, String title, String subtitle) => SwitchListTile.adaptive(
     contentPadding: const EdgeInsets.symmetric(horizontal: 16),

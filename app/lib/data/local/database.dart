@@ -9,6 +9,17 @@ import 'schema.dart';
 class SnoteDatabase {
   static Database? _db;
 
+  /// Test-only hook for exercising independent local databases in sync tests.
+  static void setDatabaseForTesting(Database database) {
+    _db = database;
+  }
+
+  static Future<void> resetForTesting() async {
+    final database = _db;
+    _db = null;
+    if (database?.isOpen == true) await database!.close();
+  }
+
   static Future<Database> open() async {
     if (_db?.isOpen == true) return _db!;
 
