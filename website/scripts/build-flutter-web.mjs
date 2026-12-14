@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, rmSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join, resolve, sep } from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 
@@ -47,7 +47,7 @@ if (!available(flutter)) {
 }
 
 let dart = process.env.DART_BIN || "dart";
-if (flutter.includes("/") || flutter.includes("\\\\")) {
+if (flutter.includes(sep)) {
   const candidate = join(dirname(resolve(flutter)), process.platform === "win32" ? "dart.bat" : "dart");
   if (existsSync(candidate)) dart = candidate;
 }
