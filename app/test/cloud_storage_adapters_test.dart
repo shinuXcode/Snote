@@ -34,6 +34,35 @@ void main() {
       await client.close();
     });
 
+    test('WebDAV maps 409 and 412 conditional writes to shared sync conflicts', () async {
+      for (final statusCode in [409, 412]) {
+        final client = WebDavClient(
+          serverUri: Uri.parse('https://cloud.example.test/remote.php/dav/files/user/'),
+          username: 'alice',
+          appPassword: 'app-password',
+          client: MockClient((request) async {
+            if (request.method == 'MKCOL') return http.Response('', 201);
+            if (request.method == 'PUT') {
+              return http.Response('', statusCode);
+            }
+            return http.Response('', 405);
+          }),
+        );
+        final store = WebDavObjectStore(client, prefix: 'Snotee');
+
+        await expectLater(
+          store.write(
+            'snotee-sync/snapshots/device/note/hash.snote',
+            [1, 2, 3],
+            createOnly: true,
+          ),
+          throwsA(isA<CloudRevisionConflict>()),
+          reason: 'HTTP $statusCode must enter the common sync conflict path',
+        );
+        await client.close();
+      }
+    });
+
     test('Google Drive reads an appDataFolder object and uses its ETag', () async {
       final requests = <http.Request>[];
       final store = GoogleDriveObjectStore(
