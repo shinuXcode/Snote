@@ -51,13 +51,24 @@ class WebDavObjectStore implements CloudObjectStore {
     List<int> bytes, {
     String? expectedRevision,
     bool createOnly = false,
-  }) =>
-      client.writeFile(
+  }) async {
+    try {
+      return await client.writeFile(
         _path(path),
         bytes,
         expectedRevision: expectedRevision,
         createOnly: createOnly,
       );
+    } on WebDavException catch (error) {
+      // Keep provider-specific HTTP failures inside the shared sync contract.
+      // CloudSyncEngine relies on this type to safely reuse immutable snapshots
+      // after an interrupted upload and to retry manifest revision conflicts.
+      if (error.statusCode == 409 || error.statusCode == 412) {
+        throw CloudRevisionConflict(error.message);
+      }
+      rethrow;
+    }
+  }
 }
 
 /// Google Drive appDataFolder adapter. Use an OAuth access token with the
