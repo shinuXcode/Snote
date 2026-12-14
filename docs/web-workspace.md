@@ -6,6 +6,7 @@ The product website remains at `https://snotee.vercel.app/`. The browser noteboo
 
 - The website build runs `website/scripts/build-flutter-web.mjs` before Next.js.
 - The script uses Flutter 3.47.3, runs the web SQLite and PDF.js setup commands, builds the existing `app/` Flutter client, and copies the result to `website/public/snotee-web/`.
+- The Vercel project uses `website/` as its root directory, so its **Include source files outside the Root Directory** setting must be enabled; otherwise the build cannot read `../app/`.
 - If Flutter is already on PATH or `FLUTTER_BIN` is configured, the script reuses it. Otherwise it shallow-clones the pinned Flutter SDK into the build machine's temporary directory.
 - The Flutter app is mounted by the Next.js `/app` route. Its static resources are served from the same origin, so the website and notebook share one domain.
 - Notes metadata uses the existing web SQLite/IndexedDB factory. Browser attachments use a separate IndexedDB object store; they must not use the in-memory fallback used by unsupported non-IO platforms.
