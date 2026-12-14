@@ -62,28 +62,18 @@ class NotebookTransferService {
   Future<int> importEncryptedArchiveBytes(
     List<int> encryptedBytes, {
     required String password,
-    bool preserveIds = false,
-    String titleSuffix = '',
   }) async {
     final raw = jsonDecode(utf8.decode(encryptedBytes));
     if (raw is! Map) throw const FormatException('Invalid encrypted Snote notebook.');
     final envelope = raw.cast<String, dynamic>();
     if (envelope['format'] == 'snote-encrypted-archive-v1') {
       final archiveBytes = await NotebookTransferCrypto.decryptArchive(envelope, password);
-      return _importEncryptedArchive(
-        archiveBytes,
-        preserveIds: preserveIds,
-        titleSuffix: titleSuffix,
-      );
+      return _importEncryptedArchive(archiveBytes);
     }
     // Backward compatibility for encrypted notebook backups created by older
     // beta versions. Those files contain notes/folders but no attachment bytes.
     final manifest = await NotebookTransferCrypto.decrypt(envelope, password);
-    return _importJson(
-      jsonEncode(manifest),
-      preserveIds: preserveIds,
-      titleSuffix: titleSuffix,
-    );
+    return _importJson(jsonEncode(manifest));
   }
 
   Future<List<int>> _buildEncryptedArchive({
@@ -203,11 +193,7 @@ class NotebookTransferService {
     return ZipEncoder().encodeBytes(archive);
   }
 
-  Future<int> _importEncryptedArchive(
-    List<int> bytes, {
-    bool preserveIds = false,
-    String titleSuffix = '',
-  }) async {
+  Future<int> _importEncryptedArchive(List<int> bytes) async {
     if (bytes.isEmpty) throw const FormatException('The decrypted notebook archive is empty.');
     final archive = ZipDecoder().decodeBytes(bytes);
     if (archive.length > 20000) {
@@ -236,8 +222,6 @@ class NotebookTransferService {
     return _importJson(
       utf8.decode(manifestBytes),
       archiveFiles: files,
-      preserveIds: preserveIds,
-      titleSuffix: titleSuffix,
     );
   }
 
@@ -355,8 +339,6 @@ class NotebookTransferService {
     String raw, {
     String? fallbackFolderId,
     Map<String, List<int>>? archiveFiles,
-    bool preserveIds = false,
-    String titleSuffix = '',
   }) async {
     final decoded = jsonDecode(raw);
     if (decoded is! Map) throw const FormatException('Invalid notebook JSON.');
@@ -385,8 +367,6 @@ class NotebookTransferService {
         ? (decoded['notes'] as List).whereType<Map>().toList(growable: false)
         : const <Map>[];
     final preparedNotes = <({Map item, Map<String, Object?>? content})>[];
-    final previousAssetsByNoteId = <String, List<DocumentAsset>>{};
-
     for (final item in noteItems) {
       final rawContent = item['contentJson'];
       Map<String, Object?>? content;
@@ -400,16 +380,6 @@ class NotebookTransferService {
         content = rawContent.cast<String, Object?>();
       }
       preparedNotes.add((item: item, content: content));
-    }
-    if (preserveIds) {
-      final documents = FileDocumentRepository();
-      for (final prepared in preparedNotes) {
-        final id = prepared.item['id']?.toString();
-        if (id == null || id.isEmpty) continue;
-        if (await repository.get(id) != null) {
-          previousAssetsByNoteId[id] = await documents.listForNote(id);
-        }
-      }
     }
 
     final attachmentItems = decoded['attachments'] is List
@@ -493,56 +463,20 @@ class NotebookTransferService {
             !folderMap.containsKey(oldParentId)) {
           continue;
         }
-        final mappedParentId = preserveIds
-            ? (oldParentId == null ? null : folderMap[oldParentId] ?? oldParentId)
-            : (oldParentId == null ? fallbackFolderId : folderMap[oldParentId] ?? fallbackFolderId);
+        final mappedParentId = oldParentId == null
+            ? fallbackFolderId
+            : folderMap[oldParentId] ?? fallbackFolderId;
         final oldIconKey = item['iconKey']?.toString() ?? 'folder';
-        final colorValue = (item['colorValue'] as num?)?.toInt() ?? defaultFolderColor;
-        final iconKey = coverIdMap[oldIconKey] ?? oldIconKey;
-        final sortOrder = (item['sortOrder'] as num?)?.toInt() ?? 0;
-        final isFavorite = item['isFavorite'] == true;
-        if (preserveIds) {
-          try {
-            // updateFromSync also revives soft-deleted rows, preserving their
-            // primary key instead of attempting a duplicate insert.
-            await folders.updateFromSync(
-              id: oldId,
-              name: folderName,
-              parentId: mappedParentId,
-              colorValue: colorValue,
-              iconKey: iconKey,
-              sortOrder: sortOrder,
-              isFavorite: isFavorite,
-            );
-          } on StateError {
-            await folders.create(
-              id: oldId,
-              name: folderName,
-              parentId: mappedParentId,
-              colorValue: colorValue,
-              iconKey: iconKey,
-            );
-            await folders.updateFromSync(
-              id: oldId,
-              name: folderName,
-              parentId: mappedParentId,
-              colorValue: colorValue,
-              iconKey: iconKey,
-              sortOrder: sortOrder,
-              isFavorite: isFavorite,
-            );
-          }
-          folderMap[oldId] = oldId;
-        } else {
-          final newFolder = await folders.create(
-            name: folderName,
-            parentId: mappedParentId,
-            colorValue: colorValue,
-            iconKey: iconKey,
-          );
-          if (isFavorite) await folders.setFavorite(newFolder.id, true);
-          folderMap[oldId] = newFolder.id;
+        final newFolder = await folders.create(
+          name: folderName,
+          parentId: mappedParentId,
+          colorValue: (item['colorValue'] as num?)?.toInt() ?? defaultFolderColor,
+          iconKey: coverIdMap[oldIconKey] ?? oldIconKey,
+        );
+        if (item['isFavorite'] == true) {
+          await folders.setFavorite(newFolder.id, true);
         }
+        folderMap[oldId] = newFolder.id;
         pendingFolders.remove(item);
         progressed = true;
       }
@@ -560,49 +494,16 @@ class NotebookTransferService {
       if (title == null || title.isEmpty) continue;
       final oldNoteId = item['id']?.toString();
       final oldFolderId = item['folderId']?.toString();
-      final targetFolderId = preserveIds
-          ? (oldFolderId == null ? null : folderMap[oldFolderId] ?? oldFolderId)
-          : folderMap[oldFolderId] ?? fallbackFolderId;
-      final noteType = item['noteType']?.toString() ?? 'handwriting';
-      final isFavorite = item['isFavorite'] == true;
-      final updatedAt = (item['updatedAt'] as num?)?.toInt() ?? DateTime.now().millisecondsSinceEpoch;
-      final createdAt = (item['createdAt'] as num?)?.toInt() ?? updatedAt;
-      late final LocalNote note;
-      if (preserveIds && oldNoteId != null && oldNoteId.isNotEmpty) {
-        final existing = await repository.get(oldNoteId);
-        if (existing == null) {
-          note = await repository.create(
-            id: oldNoteId,
-            title: title,
-            folderId: targetFolderId,
-            noteType: noteType,
-            createdAt: createdAt,
-            updatedAt: updatedAt,
-          );
-          if (isFavorite) await repository.setFavorite(note.id, true);
-        } else {
-          await repository.updateFromSync(
-            id: oldNoteId,
-            title: title,
-            folderId: targetFolderId,
-            noteType: noteType,
-            updatedAt: updatedAt,
-            isFavorite: isFavorite,
-          );
-          note = (await repository.get(oldNoteId))!;
-        }
-      } else {
-        note = await repository.create(
-          title: title + titleSuffix,
-          folderId: targetFolderId,
-          noteType: noteType,
-          createdAt: createdAt,
-          updatedAt: updatedAt,
-        );
-        if (isFavorite) await repository.setFavorite(note.id, true);
-      }
+      final note = await repository.create(
+        title: title,
+        folderId: folderMap[oldFolderId] ?? fallbackFolderId,
+        noteType: item['noteType']?.toString() ?? 'handwriting',
+      );
       if (oldNoteId != null && oldNoteId.isNotEmpty) {
         noteIdMap[oldNoteId] = note.id;
+      }
+      if (item['isFavorite'] == true) {
+        await repository.setFavorite(note.id, true);
       }
       pendingContent.add((note: note, content: prepared.content));
       imported++;
@@ -653,18 +554,7 @@ class NotebookTransferService {
         await repository.saveContent(
           pending.note.id,
           _remapAssetReferences(content, assetIdMap),
-          preserveUpdatedAt: preserveIds,
         );
-      }
-    }
-    // Delete superseded attachment blobs only after the replacement content
-    // and new attachment records have been committed successfully.
-    if (preserveIds) {
-      final documents = FileDocumentRepository();
-      for (final assets in previousAssetsByNoteId.values) {
-        for (final asset in assets) {
-          await documents.delete(asset);
-        }
       }
     }
     return imported;
