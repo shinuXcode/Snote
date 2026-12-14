@@ -18,7 +18,8 @@ Future<html.IdbDatabase> _createDatabase() async {
   if (factory == null) {
     throw UnsupportedError('This browser does not provide IndexedDB storage.');
   }
-  final request = factory.open(
+  late html.IdbOpenDbRequest request;
+  request = factory.open(
     _databaseName,
     version: 1,
     onUpgradeNeeded: (_) {
