@@ -69,6 +69,7 @@ export const viewport: Viewport = {
 };
 
 const nav = [
+  ["/app", "Open app"],
   ["/how-it-works", "Showcase"],
   ["/features", "Features"],
   ["/docs", "Docs"],
@@ -90,7 +91,7 @@ const appSchema = {
   "@type": "SoftwareApplication",
   name: "Snotee",
   applicationCategory: "ProductivityApplication",
-  operatingSystem: "Android, Windows, macOS, Linux",
+  operatingSystem: "Android, Windows, macOS, Linux, Web",
   description: "Open-source, local-first note-taking for handwriting, stylus input, rich text, and PDF workflows.",
   url: siteUrl,
   downloadUrl: siteUrl + "/download",
