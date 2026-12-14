@@ -53,6 +53,7 @@ if (flutter.includes(sep)) {
 }
 
 run(flutter, ["config", "--no-analytics"], appDir);
+run(flutter, ["create", "--platforms=web", "--org=com.snote", "--no-pub", "."], appDir);
 run(flutter, ["pub", "get"], appDir);
 run(dart, ["run", "sqflite_common_ffi_web:setup"], appDir);
 run(dart, ["run", "pdfx:install_web"], appDir);
