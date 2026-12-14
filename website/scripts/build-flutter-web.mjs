@@ -11,6 +11,10 @@ const outputDir = join(appDir, "build", "web");
 const publicDir = join(repoRoot, "website", "public", "snotee-web");
 const flutterVersion = process.env.SNOTEE_FLUTTER_VERSION || "3.47.3";
 
+if (!existsSync(join(appDir, "pubspec.yaml"))) {
+  throw new Error("The Vercel project must include files outside the website root directory so this build can access ../app.");
+}
+
 function run(command, args, cwd, env = process.env) {
   const result = spawnSync(command, args, {
     cwd,
