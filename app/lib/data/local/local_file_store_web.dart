@@ -9,6 +9,15 @@ const _storeName = 'files';
 
 Future<html.IdbDatabase>? _databaseFuture;
 
+Future<void> _waitForRequest(html.IdbRequest request) async {
+  await Future.any<void>([
+    request.onSuccess.first.then((_) {}),
+    request.onError.first.then((_) {
+      throw StateError('The browser could not read or write a local file.');
+    }),
+  ]);
+}
+
 Future<html.IdbDatabase> _openDatabase() {
   return _databaseFuture ??= _createDatabase();
 }
@@ -27,7 +36,7 @@ Future<html.IdbDatabase> _createDatabase() async {
       database.createObjectStore(_storeName);
     },
   );
-  await request.onSuccess.first;
+  await _waitForRequest(request);
   return request.result as html.IdbDatabase;
 }
 
@@ -57,7 +66,7 @@ Future<String> writeLocalFile(String folder, String name, List<int> bytes) async
     _key(folder, name),
   );
   final committed = _waitForTransaction(transaction);
-  await request.onSuccess.first;
+  await _waitForRequest(request);
   await committed;
   return _key(folder, name);
 }
