@@ -474,7 +474,7 @@ jobs:
   website:
     name: Showcase website
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 45
     defaults:
       run:
         working-directory: website
@@ -486,6 +486,11 @@ jobs:
           node-version: 24
           cache: npm
           cache-dependency-path: website/package.json
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.47.3
+          cache: true
 
       - run: npm install
       - run: npm run typecheck
