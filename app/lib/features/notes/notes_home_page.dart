@@ -8,7 +8,6 @@ import 'package:flutter/material.dart';
 
 import '../../core/settings/app_settings.dart';
 import '../../data/cloud/cloud_sync_coordinator.dart';
-import '../../data/cloud/cloud_sync_coordinator.dart';
 import '../../data/local/folder_repository.dart';
 import '../../data/local/file_document_repository.dart';
 import '../../data/local/note_repository.dart';
@@ -82,7 +81,6 @@ class _NotesHomePageState extends State<NotesHomePage> with WidgetsBindingObserv
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    WidgetsBinding.instance.addObserver(this);
     _folderSort = SnoteSettings.instance.getString('folderSort');
     _gridView = SnoteSettings.instance.getBool('notebookGridView');
     _sidebarCollapsed =
@@ -90,7 +88,6 @@ class _NotesHomePageState extends State<NotesHomePage> with WidgetsBindingObserv
     _search.addListener(_onSearchChanged);
     unawaited(_initializeIncomingShareListener());
     unawaited(_load());
-    unawaited(CloudSyncCoordinator.instance.requestSync(reason: 'app opened'));
     unawaited(CloudSyncCoordinator.instance.requestSync(reason: 'app opened'));
   }
 
@@ -1865,15 +1862,7 @@ class _NotesHomePageState extends State<NotesHomePage> with WidgetsBindingObserv
   }
 
   @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) {
-      unawaited(CloudSyncCoordinator.instance.requestSync(reason: 'notebook resumed'));
-    }
-  }
-
-  @override
   void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
     WidgetsBinding.instance.removeObserver(this);
     _searchDebounce?.cancel();
     _search.removeListener(_onSearchChanged);
