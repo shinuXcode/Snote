@@ -10,6 +10,7 @@ The product website remains at `https://snotee.vercel.app/`. The browser noteboo
 - If Flutter is already on PATH or `FLUTTER_BIN` is configured, the script reuses it. Otherwise it shallow-clones the pinned Flutter SDK into the build machine's temporary directory.
 - The Flutter app is mounted by the Next.js `/app` route. Its static resources are served from the same origin, so the website and notebook share one domain.
 - Notes metadata uses the existing web SQLite/IndexedDB factory. Browser attachments use a separate IndexedDB object store; they must not use the in-memory fallback used by unsupported non-IO platforms.
+- Browser-local IndexedDB contents are not separately encrypted by Snotee in this milestone; rely on the device/browser profile's protection. BYOC sync snapshots are encrypted with the vault password.
 
 ## Data ownership and sync
 
