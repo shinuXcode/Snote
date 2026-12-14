@@ -46,8 +46,11 @@ if (!available(flutter)) {
   flutter = join(sdkDir, "bin", process.platform === "win32" ? "flutter.bat" : "flutter");
 }
 
-const flutterRoot = resolve(dirname(flutter), "..");
-const dart = join(flutterRoot, "bin", process.platform === "win32" ? "dart.bat" : "dart");
+let dart = process.env.DART_BIN || "dart";
+if (flutter.includes("/") || flutter.includes("\\\\")) {
+  const candidate = join(dirname(resolve(flutter)), process.platform === "win32" ? "dart.bat" : "dart");
+  if (existsSync(candidate)) dart = candidate;
+}
 
 run(flutter, ["config", "--no-analytics"], appDir);
 run(flutter, ["pub", "get"], appDir);
