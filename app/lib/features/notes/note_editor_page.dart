@@ -34,6 +34,8 @@ import '../../canvas_engine/widgets/snote_canvas.dart';
 import '../../canvas_engine/widgets/snote_canvas_controller.dart';
 import '../../core/security/note_lock_service.dart';
 import '../../core/settings/app_settings.dart';
+import '../../ui/snote_tool_glyph.dart';
+import '../../data/cloud/cloud_sync_coordinator.dart';
 import '../../data/local/file_document_repository.dart';
 import '../../data/local/note_repository.dart';
 import 'note_content_compatibility.dart';
@@ -204,6 +206,7 @@ class _NoteEditorPageState extends State<NoteEditorPage> with WidgetsBindingObse
       'initialPdfBytes=${widget.initialPdfBytes?.length ?? 0}',
     );
     WidgetsBinding.instance.addObserver(this);
+    _settings.addListener(_onEditorSettingsChanged);
     _title.text = widget.note.title;
     _floatingToolbarWidth = _settings.getDouble('floatingToolbarWidth').clamp(0.0, 2000.0).toDouble();
     _registerCurrentOpenTab();
@@ -232,12 +235,18 @@ class _NoteEditorPageState extends State<NoteEditorPage> with WidgetsBindingObse
     _prepare();
   }
 
+  void _onEditorSettingsChanged() {
+    if (mounted) setState(() {});
+  }
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.inactive ||
         state == AppLifecycleState.detached) {
       unawaited(_flushSave());
+    } else if (state == AppLifecycleState.resumed) {
+      unawaited(CloudSyncCoordinator.instance.requestSync(reason: 'app resumed'));
     }
   }
 
@@ -811,6 +820,7 @@ class _NoteEditorPageState extends State<NoteEditorPage> with WidgetsBindingObse
       if (title.isNotEmpty && title != widget.note.title) {
         await _repo.rename(widget.note.id, title);
       }
+      unawaited(CloudSyncCoordinator.instance.requestSync(reason: 'note saved'));
     } finally {
       _saveInFlight = false;
       if (_savePending && mounted) {
@@ -1023,6 +1033,7 @@ class _NoteEditorPageState extends State<NoteEditorPage> with WidgetsBindingObse
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _settings.removeListener(_onEditorSettingsChanged);
     _viewportIslandTimer?.cancel();
     _snoteOpenNoteTabs.removeListener(_onOpenTabsChanged);
     _saveTimer?.cancel();
@@ -3192,19 +3203,40 @@ class _NoteEditorPageState extends State<NoteEditorPage> with WidgetsBindingObse
       ),
     ];
 
-    return SingleChildScrollView(
-      scrollDirection: axis == Axis.horizontal ? Axis.horizontal : Axis.vertical,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
-        child: IconButtonTheme(
-          data: IconButtonThemeData(
-            style: IconButton.styleFrom(
-              fixedSize: const Size(32, 34),
-              padding: EdgeInsets.zero,
-              visualDensity: VisualDensity.compact,
+    final length = _settings.getDouble('editorV2ToolbarLength').clamp(160.0, 900.0).toDouble();
+    final thickness = _settings.getDouble('editorV2ToolbarThickness').clamp(34.0, 88.0).toDouble();
+    final margin = EdgeInsets.fromLTRB(
+      _settings.getDouble('editorV2ToolbarMarginLeft').clamp(0.0, 24.0).toDouble(),
+      _settings.getDouble('editorV2ToolbarMarginTop').clamp(0.0, 24.0).toDouble(),
+      _settings.getDouble('editorV2ToolbarMarginRight').clamp(0.0, 24.0).toDouble(),
+      _settings.getDouble('editorV2ToolbarMarginBottom').clamp(0.0, 24.0).toDouble(),
+    );
+    final innerPadding = EdgeInsets.fromLTRB(
+      _settings.getDouble('editorV2ToolbarPaddingLeft').clamp(0.0, 16.0).toDouble(),
+      _settings.getDouble('editorV2ToolbarPaddingTop').clamp(0.0, 16.0).toDouble(),
+      _settings.getDouble('editorV2ToolbarPaddingRight').clamp(0.0, 16.0).toDouble(),
+      _settings.getDouble('editorV2ToolbarPaddingBottom').clamp(0.0, 16.0).toDouble(),
+    );
+    return Padding(
+      padding: margin,
+      child: SizedBox(
+        width: axis == Axis.horizontal ? length : thickness,
+        height: axis == Axis.vertical ? length : thickness,
+        child: SingleChildScrollView(
+          scrollDirection: axis == Axis.horizontal ? Axis.horizontal : Axis.vertical,
+          child: Padding(
+            padding: innerPadding,
+            child: IconButtonTheme(
+              data: IconButtonThemeData(
+                style: IconButton.styleFrom(
+                  fixedSize: Size(32.0, thickness),
+                  padding: EdgeInsets.zero,
+                  visualDensity: VisualDensity.compact,
+                ),
+              ),
+              child: Flex(direction: axis, mainAxisSize: MainAxisSize.min, children: items),
             ),
           ),
-          child: Flex(direction: axis, mainAxisSize: MainAxisSize.min, children: items),
         ),
       ),
     );
@@ -3982,7 +4014,7 @@ class _NoteEditorPageState extends State<NoteEditorPage> with WidgetsBindingObse
           child: SizedBox(
             width: 40,
             height: 40,
-            child: Icon(icon, color: Theme.of(context).colorScheme.primary),
+            child: Center(child: tool == null ? Icon(icon, color: Theme.of(context).colorScheme.primary) : _toolGlyph(tool, size: 24)),
           ),
         ),
         childWhenDragging: Opacity(opacity: .25, child: inner),
@@ -4204,6 +4236,25 @@ class _NoteEditorPageState extends State<NoteEditorPage> with WidgetsBindingObse
     return Positioned(left: left, top: top, child: panel);
   }
 
+  Widget _toolGlyph(CanvasTool tool, {double size = 18}) {
+    final scheme = Theme.of(context).colorScheme;
+    final color = _tool == tool ? scheme.onPrimaryContainer : scheme.onSurface;
+    const illustratedTools = <CanvasTool>{
+      CanvasTool.ballpoint,
+      CanvasTool.fountain,
+      CanvasTool.pencil,
+      CanvasTool.highlighter,
+      CanvasTool.marker,
+      CanvasTool.brush,
+      CanvasTool.eraser,
+      CanvasTool.pixelEraser,
+    };
+    if (illustratedTools.contains(tool)) {
+      return SnoteToolGlyph(tool: tool, color: color, size: size);
+    }
+    return Icon(_toolIcon(tool), size: size, color: color);
+  }
+
   Widget _toolButton(CanvasTool tool, IconData icon) => GestureDetector(
         onDoubleTapDown: (details) => _showInlineToolOptions(tool, details.globalPosition),
         child: IconButton(
@@ -4215,7 +4266,7 @@ class _NoteEditorPageState extends State<NoteEditorPage> with WidgetsBindingObse
             backgroundColor: _tool == tool ? Theme.of(context).colorScheme.primaryContainer : null,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
           ),
-          icon: Icon(icon, size: 18),
+          icon: _toolGlyph(tool, size: 20),
           tooltip: '${tool.label} (double-tap for options)',
         ),
       );
@@ -4307,21 +4358,23 @@ class _NoteEditorPageState extends State<NoteEditorPage> with WidgetsBindingObse
   Widget _presetToolButton(Map<String, dynamic> preset) {
     final name = preset['name']?.toString() ?? 'Saved pen';
     final colorValue = (preset['color'] as num?)?.toInt() ?? _penColor.toARGB32();
+    final toolName = preset['tool']?.toString() ?? CanvasTool.ballpoint.name;
+    final tool = CanvasTool.values.firstWhere(
+      (item) => item.name == toolName,
+      orElse: () => CanvasTool.ballpoint,
+    );
     return IconButton(
       tooltip: name,
       onPressed: () => unawaited(_applyPenPreset(preset)),
       icon: Container(
-        width: 21,
-        height: 21,
+        width: 25,
+        height: 25,
         decoration: BoxDecoration(
           color: Color(colorValue),
           shape: BoxShape.circle,
-          border: Border.all(
-            color: Theme.of(context).colorScheme.outline,
-            width: 1.4,
-          ),
+          border: Border.all(color: Theme.of(context).colorScheme.outline, width: 1.2),
         ),
-        child: const Icon(Icons.edit_rounded, size: 12, color: Colors.white),
+        child: Center(child: SnoteToolGlyph(tool: tool, color: Colors.white, size: 17)),
       ),
     );
   }
@@ -4341,13 +4394,16 @@ class _NoteEditorPageState extends State<NoteEditorPage> with WidgetsBindingObse
         borderRadius: BorderRadius.circular(18),
         clipBehavior: Clip.antiAlias,
         child: SizedBox(
-          width: 250,
+          width: _settings.getDouble('toolShowcaseWidth').clamp(190.0, 420.0).toDouble(),
+          height: _settings.getDouble('toolShowcaseHeight').clamp(180.0, 640.0).toDouble(),
           child: Column(
-            mainAxisSize: MainAxisSize.min,
+            mainAxisSize: MainAxisSize.max,
             children: [
               GestureDetector(
                 onPanUpdate: (details) {
                   final size = MediaQuery.sizeOf(context);
+                  final panelWidth = _settings.getDouble('toolShowcaseWidth').clamp(190.0, 420.0).toDouble();
+                  final panelHeight = _settings.getDouble('toolShowcaseHeight').clamp(180.0, 640.0).toDouble();
                   final panelObject = _showcaseKey.currentContext?.findRenderObject();
                   final stackObject = _editorStackKey.currentContext?.findRenderObject();
                   var origin = Offset(_showcaseX, _showcaseY);
@@ -4356,17 +4412,19 @@ class _NoteEditorPageState extends State<NoteEditorPage> with WidgetsBindingObse
                   }
                   setState(() {
                     _showcaseDock = 'free';
-                    _showcaseX = (origin.dx + details.delta.dx).clamp(4.0, math.max(4.0, size.width - 260)).toDouble();
-                    _showcaseY = (origin.dy + details.delta.dy).clamp(50.0, math.max(50.0, size.height - 300)).toDouble();
+                    _showcaseX = (origin.dx + details.delta.dx).clamp(4.0, math.max(4.0, size.width - panelWidth)).toDouble();
+                    _showcaseY = (origin.dy + details.delta.dy).clamp(50.0, math.max(50.0, size.height - panelHeight)).toDouble();
                   });
                 },
                 onPanEnd: (_) {
                   final size = MediaQuery.sizeOf(context);
+                  final panelWidth = _settings.getDouble('toolShowcaseWidth').clamp(190.0, 420.0).toDouble();
+                  final panelHeight = _settings.getDouble('toolShowcaseHeight').clamp(180.0, 640.0).toDouble();
                   final distances = <String, double>{
                     'left': _showcaseX,
-                    'right': size.width - (_showcaseX + 250),
+                    'right': size.width - (_showcaseX + panelWidth),
                     'top': _showcaseY - 50,
-                    'bottom': size.height - (_showcaseY + 280),
+                    'bottom': size.height - (_showcaseY + panelHeight),
                   };
                   final nearest = distances.entries.reduce((a, b) => a.value < b.value ? a : b);
                   if (nearest.value.abs() < 70) {
@@ -4379,7 +4437,7 @@ class _NoteEditorPageState extends State<NoteEditorPage> with WidgetsBindingObse
                   }
                 },
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 9, 4, 8),
+                  padding: const EdgeInsets.fromLTRB(8, 3, 2, 3),
                   child: Row(
                     children: [
                       const Icon(Icons.drag_indicator_rounded),
@@ -4410,42 +4468,58 @@ class _NoteEditorPageState extends State<NoteEditorPage> with WidgetsBindingObse
                 ),
               ),
               const Divider(height: 1),
-              if (presets.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.all(18),
-                  child: Text('Open any tool options and choose “Collect to showcase” to save reusable colors and sizes.'),
-                )
-              else
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxHeight: 280),
-                  child: ListView.builder(
-                    shrinkWrap: true,
-                    itemCount: presets.length,
-                    itemBuilder: (context, index) {
-                      final preset = presets[index];
-                      final color = Color((preset['color'] as num?)?.toInt() ?? 0xff263238);
-                      return ListTile(
-                        dense: true,
-                        leading: CircleAvatar(backgroundColor: color, radius: 13, child: const Icon(Icons.edit_rounded, size: 13, color: Colors.white)),
-                        title: Text(preset['name']?.toString() ?? 'Saved tool', maxLines: 1, overflow: TextOverflow.ellipsis),
-                        subtitle: Text((preset['tool']?.toString() ?? 'pen') + ' · ' + ((preset['size'] as num?)?.toStringAsFixed(1) ?? '3') + ' px'),
-                        onTap: () => unawaited(_applyPenPreset(preset)),
-                        trailing: IconButton(
-                          tooltip: 'Remove from showcase',
-                          icon: const Icon(Icons.remove_circle_outline_rounded),
-                          onPressed: () async {
-                            final items = _savedPenPresets;
-                            items.removeWhere((item) => item['id'] == preset['id']);
-                            await _settings.setString('pencasePresets', jsonEncode(items));
-                            if (mounted) setState(() {});
-                          },
+              Expanded(
+                child: presets.isEmpty
+                    ? const Center(
+                        child: Padding(
+                          padding: EdgeInsets.all(8),
+                          child: Text(
+                            'Save a pen, pencil or highlighter preset from its tool settings.',
+                            textAlign: TextAlign.center,
+                          ),
                         ),
-                      );
-                    },
-                  ),
-                ),
+                      )
+                    : ListView.builder(
+                        padding: EdgeInsets.zero,
+                        itemCount: presets.length,
+                        itemBuilder: (context, index) {
+                          final preset = presets[index];
+                          final color = Color((preset['color'] as num?)?.toInt() ?? 0xff263238);
+                          final toolName = preset['tool']?.toString() ?? CanvasTool.ballpoint.name;
+                          final tool = CanvasTool.values.firstWhere(
+                            (item) => item.name == toolName,
+                            orElse: () => CanvasTool.ballpoint,
+                          );
+                          return ListTile(
+                            dense: true,
+                            visualDensity: VisualDensity.compact,
+                            contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+                            minLeadingWidth: 28,
+                            leading: CircleAvatar(
+                              backgroundColor: color,
+                              radius: 13,
+                              child: SnoteToolGlyph(tool: tool, color: Colors.white, size: 17),
+                            ),
+                            title: Text(preset['name']?.toString() ?? 'Saved tool', maxLines: 1, overflow: TextOverflow.ellipsis),
+                            subtitle: Text(tool.label + ' · ' + ((preset['size'] as num?)?.toStringAsFixed(1) ?? '3') + ' px'),
+                            onTap: () => unawaited(_applyPenPreset(preset)),
+                            trailing: IconButton(
+                              visualDensity: VisualDensity.compact,
+                              tooltip: 'Remove from showcase',
+                              icon: const Icon(Icons.remove_circle_outline_rounded),
+                              onPressed: () async {
+                                final items = _savedPenPresets;
+                                items.removeWhere((item) => item['id'] == preset['id']);
+                                await _settings.setString('pencasePresets', jsonEncode(items));
+                                if (mounted) setState(() {});
+                              },
+                            ),
+                          );
+                        },
+                      ),
+              ),
               Padding(
-                padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                padding: const EdgeInsets.fromLTRB(8, 2, 8, 6),
                 child: SizedBox(
                   width: double.infinity,
                   child: OutlinedButton.icon(
