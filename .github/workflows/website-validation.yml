@@ -4,11 +4,13 @@ on:
   pull_request:
     branches: [main]
     paths:
+      - "app/**"
       - "website/**"
       - ".github/workflows/website-validation.yml"
   push:
     branches: [main]
     paths:
+      - "app/**"
       - "website/**"
       - ".github/workflows/website-validation.yml"
   workflow_dispatch:
@@ -22,9 +24,9 @@ concurrency:
 
 jobs:
   website:
-    name: Website typecheck and production build
+    name: Website typecheck, production build and browser smoke test
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: website
@@ -43,3 +45,27 @@ jobs:
         run: npm run typecheck
       - name: Design guard and Next.js production build
         run: npm run build
+      - name: Install Playwright and Chromium for real-browser verification
+        run: |
+          npm install --no-save --package-lock=false playwright
+          npx playwright install --with-deps chromium
+      - name: Start production website
+        run: |
+          npm run start -- --hostname 127.0.0.1 --port 3000 > /tmp/snotee-next.log 2>&1 &
+          for attempt in $(seq 1 60); do
+            if curl --fail --silent http://127.0.0.1:3000/app > /dev/null; then
+              exit 0
+            fi
+            sleep 2
+          done
+          cat /tmp/snotee-next.log
+          exit 1
+      - name: Verify the actual Flutter notebook in Chromium
+        run: node scripts/smoke-flutter-web.mjs
+      - name: Upload browser failure screenshot
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: snotee-web-browser-smoke-failure
+          path: /tmp/snotee-web-smoke-failure.png
+          if-no-files-found: ignore
