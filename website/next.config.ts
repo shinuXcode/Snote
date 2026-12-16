@@ -11,7 +11,27 @@ const securityHeaders = [
   { key: "Permissions-Policy", value: "camera=(self), microphone=(), geolocation=(), clipboard-read=(self), clipboard-write=(self), fullscreen=(self)" },
   { key: "Cross-Origin-Opener-Policy", value: "same-origin-allow-popups" },
   { key: "Cross-Origin-Resource-Policy", value: "same-origin" },
-  { key: "Content-Security-Policy", value: "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'self'; form-action 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob:; worker-src 'self' blob:; frame-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self' https:; upgrade-insecure-requests" }
+  {
+    key: "Content-Security-Policy",
+    // Flutter's CanvasKit renderer is loaded as an ES module from Google's
+    // Flutter CDN. pdfx loads PDF.js and its worker from jsDelivr. Both origins
+    // are explicit allow-list entries; keep all other CSP restrictions intact.
+    value: [
+      "default-src 'self'",
+      "base-uri 'self'",
+      "object-src 'none'",
+      "frame-ancestors 'self'",
+      "form-action 'self'",
+      "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob: https://www.gstatic.com https://cdn.jsdelivr.net",
+      "worker-src 'self' blob: https://cdn.jsdelivr.net",
+      "frame-src 'self'",
+      "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+      "font-src 'self' https://fonts.gstatic.com data:",
+      "img-src 'self' data: blob:",
+      "connect-src 'self' https:",
+      "upgrade-insecure-requests",
+    ].join("; "),
+  },
 ];
 
 const config: NextConfig = {
@@ -19,9 +39,9 @@ const config: NextConfig = {
   async headers() {
     return [
       { source: "/api/:path*", headers: [...securityHeaders, { key: "X-Robots-Tag", value: "noindex, nofollow, nosnippet" }] },
-      { source: "/:path*", headers: securityHeaders }
+      { source: "/:path*", headers: securityHeaders },
     ];
-  }
+  },
 };
 
 export default config;
