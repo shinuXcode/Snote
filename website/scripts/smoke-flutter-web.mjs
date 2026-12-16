@@ -26,16 +26,20 @@ try {
   }
 
   await page.waitForURL((url) => url.pathname === "/snotee-web/index.html", { timeout: 15000 });
-  await page.waitForSelector("flt-glass-pane", { timeout: 60000 });
-  await page.waitForFunction(() => {
-    const canvas = document.querySelector("flt-glass-pane canvas");
-    if (!(canvas instanceof HTMLCanvasElement)) return false;
-    const rect = canvas.getBoundingClientRect();
-    return rect.width > 100 && rect.height > 100;
-  }, null, { timeout: 60000 });
 
-  // The home screen opens SQLite during startup. The browser must fetch both
-  // runtime assets, not merely contain them in the generated build directory.
+  // Flutter's current web renderer exposes its UI through the DOM/semantics
+  // tree; flt-glass-pane can legitimately remain hidden. Verify visible app
+  // content instead of requiring a renderer-internal element to be visible.
+  await page.getByText("Welcome to Snote", { exact: true }).waitFor({ timeout: 60000 });
+  const skipGuide = page.getByText("Skip guide", { exact: true });
+  if (await skipGuide.count()) await skipGuide.click();
+  await page.waitForFunction(() => {
+    const text = document.body?.innerText ?? "";
+    return text.trim().length > 30 && !text.includes("Welcome to Snote");
+  }, null, { timeout: 30000 });
+
+  // The notebook opens SQLite after the first-run guide is dismissed. Check
+  // the real worker and WASM requests, not just the presence of copied files.
   const deadline = Date.now() + 60000;
   while (runtimeResponses.size < 2 && Date.now() < deadline) {
     await new Promise((resolve) => setTimeout(resolve, 250));
@@ -58,7 +62,7 @@ try {
     throw new Error(`Browser requests failed: ${failedRequests.join(" | ")}`);
   }
 
-  console.log("Snotee Web smoke test passed: /app redirects, Flutter paints, SQLite worker and WASM load.");
+  console.log("Snotee Web smoke test passed: /app redirects, first-run guide can be dismissed, notebook renders, SQLite worker and WASM load.");
 } catch (error) {
   await page.screenshot({ path: "/tmp/snotee-web-smoke-failure.png", fullPage: true }).catch(() => {});
   console.error(error);
