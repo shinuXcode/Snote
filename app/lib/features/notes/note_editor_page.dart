@@ -4238,7 +4238,13 @@ class _NoteEditorPageState extends State<NoteEditorPage> with WidgetsBindingObse
 
   Widget _toolGlyph(CanvasTool tool, {double size = 18}) {
     final scheme = Theme.of(context).colorScheme;
-    final color = _tool == tool ? scheme.onPrimaryContainer : scheme.onSurface;
+    final isInkTool = tool.isPen ||
+        tool == CanvasTool.highlighter ||
+        tool == CanvasTool.marker ||
+        tool == CanvasTool.brush;
+    final color = _tool == tool
+        ? (isInkTool ? (_toolColorOverrides[tool.name] ?? _penColor) : scheme.onPrimaryContainer)
+        : scheme.onSurface;
     const illustratedTools = <CanvasTool>{
       CanvasTool.ballpoint,
       CanvasTool.fountain,
