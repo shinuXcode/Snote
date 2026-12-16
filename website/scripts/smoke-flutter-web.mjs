@@ -2,16 +2,17 @@ import { chromium } from "playwright";
 
 const baseUrl = process.env.SNOTEE_SMOKE_URL || "http://127.0.0.1:3000";
 const browser = await chromium.launch({ headless: true });
-const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+const page = await context.newPage();
 const pageErrors = [];
 const failedRequests = [];
 const runtimeResponses = new Map();
 
 page.on("pageerror", (error) => pageErrors.push(error.message));
-page.on("requestfailed", (request) => {
+context.on("requestfailed", (request) => {
   failedRequests.push(`${request.url()} — ${request.failure()?.errorText ?? "request failed"}`);
 });
-page.on("response", (response) => {
+context.on("response", (response) => {
   const url = response.url();
   if (url.includes("sqflite_sw.js") || url.includes("sqlite3.wasm")) {
     runtimeResponses.set(url, response.status());
@@ -31,15 +32,20 @@ try {
     if (!(canvas instanceof HTMLCanvasElement)) return false;
     const rect = canvas.getBoundingClientRect();
     return rect.width > 100 && rect.height > 100;
-  }, { timeout: 60000 });
+  }, null, { timeout: 60000 });
 
-  // The home screen opens the local database during startup. Both SQLite
-  // runtime assets must be fetched successfully, not merely present at build.
-  await page.waitForFunction(() => {
-    const entries = performance.getEntriesByType("resource").map((entry) => entry.name);
-    return entries.some((url) => url.includes("sqflite_sw.js")) &&
-      entries.some((url) => url.includes("sqlite3.wasm"));
-  }, { timeout: 60000 });
+  // The home screen opens SQLite during startup. The browser must fetch both
+  // runtime assets, not merely contain them in the generated build directory.
+  const deadline = Date.now() + 60000;
+  while (runtimeResponses.size < 2 && Date.now() < deadline) {
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+
+  const workerLoaded = [...runtimeResponses.keys()].some((url) => url.includes("sqflite_sw.js"));
+  const wasmLoaded = [...runtimeResponses.keys()].some((url) => url.includes("sqlite3.wasm"));
+  if (!workerLoaded || !wasmLoaded) {
+    throw new Error(`SQLite worker/WASM did not both load: ${JSON.stringify([...runtimeResponses.entries()])}`);
+  }
 
   const badRuntimeResponses = [...runtimeResponses.entries()].filter(([, status]) => status < 200 || status >= 300);
   if (badRuntimeResponses.length) {
