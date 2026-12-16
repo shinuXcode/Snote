@@ -1417,9 +1417,9 @@ class _NotesHomePageState extends State<NotesHomePage> with WidgetsBindingObserv
         },
       );
 
-  /// Beta 79's new notebook launch panel. Feature-specific destinations remain
+  /// Notebook launch panel. Feature-specific destinations remain
   /// available from the existing action sheet; these are only quick shortcuts.
-  Widget _beta79WelcomePanel({bool compact = false}) {
+  Widget _notebookWelcomePanel({bool compact = false}) {
     return LayoutBuilder(
       builder: (context, constraints) {
         final narrow = constraints.maxWidth < 520;
@@ -1492,7 +1492,7 @@ class _NotesHomePageState extends State<NotesHomePage> with WidgetsBindingObserv
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const Text(
-                      'TIDAL INK  •  BETA 79',
+                      'SNOTEE  •  NOTEBOOK',
                       style: TextStyle(
                         color: Color(0xFF9FE0D1),
                         fontSize: 10,
@@ -1515,7 +1515,7 @@ class _NotesHomePageState extends State<NotesHomePage> with WidgetsBindingObserv
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           const Text(
-                            'TIDAL INK  •  BETA 79',
+                            'SNOTEE  •  NOTEBOOK',
                             style: TextStyle(
                               color: Color(0xFF9FE0D1),
                               fontSize: 10,
@@ -1616,7 +1616,7 @@ class _NotesHomePageState extends State<NotesHomePage> with WidgetsBindingObserv
                 onToggleView: _toggleGridView,
               ),
               if (screenWidth >= 1120 && screenHeight >= 620)
-                _beta79WelcomePanel(compact: true),
+                _notebookWelcomePanel(compact: true),
               _Breadcrumbs(
                 items: _breadcrumbs,
                 onBack: _goBackFolder,
@@ -1764,7 +1764,7 @@ class _NotesHomePageState extends State<NotesHomePage> with WidgetsBindingObserv
             ],
           ),
         ),
-        _beta79WelcomePanel(),
+        _notebookWelcomePanel(),
         if (_searchVisible) ...[
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 2, 16, 8),
