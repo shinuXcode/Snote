@@ -3069,11 +3069,11 @@ class _NoteEditorPageState extends State<NoteEditorPage> with WidgetsBindingObse
               ? currentSize.width
               : movingAxis == Axis.vertical
                   ? currentSize.width
-                  : math.min(viewport.width - 8, 420.0);
+                  : math.min(viewport.width - 8, 320.0);
           final freeHeight = !wasDocked
               ? currentSize.height
               : movingAxis == Axis.vertical
-                  ? math.min(viewport.height - 62, 420.0)
+                  ? math.min(viewport.height - 62, 320.0)
                   : currentSize.height;
           var origin = Offset(_toolbarX, _toolbarY);
           if (_docked) {
@@ -4394,7 +4394,7 @@ class _NoteEditorPageState extends State<NoteEditorPage> with WidgetsBindingObse
         borderRadius: BorderRadius.circular(18),
         clipBehavior: Clip.antiAlias,
         child: SizedBox(
-          width: _settings.getDouble('toolShowcaseWidth').clamp(190.0, 420.0).toDouble(),
+          width: _settings.getDouble('toolShowcaseWidth').clamp(190.0, 320.0).toDouble(),
           height: _settings.getDouble('toolShowcaseHeight').clamp(180.0, 640.0).toDouble(),
           child: Column(
             mainAxisSize: MainAxisSize.max,
@@ -4402,7 +4402,7 @@ class _NoteEditorPageState extends State<NoteEditorPage> with WidgetsBindingObse
               GestureDetector(
                 onPanUpdate: (details) {
                   final size = MediaQuery.sizeOf(context);
-                  final panelWidth = _settings.getDouble('toolShowcaseWidth').clamp(190.0, 420.0).toDouble();
+                  final panelWidth = _settings.getDouble('toolShowcaseWidth').clamp(190.0, 320.0).toDouble();
                   final panelHeight = _settings.getDouble('toolShowcaseHeight').clamp(180.0, 640.0).toDouble();
                   final panelObject = _showcaseKey.currentContext?.findRenderObject();
                   final stackObject = _editorStackKey.currentContext?.findRenderObject();
@@ -4418,7 +4418,7 @@ class _NoteEditorPageState extends State<NoteEditorPage> with WidgetsBindingObse
                 },
                 onPanEnd: (_) {
                   final size = MediaQuery.sizeOf(context);
-                  final panelWidth = _settings.getDouble('toolShowcaseWidth').clamp(190.0, 420.0).toDouble();
+                  final panelWidth = _settings.getDouble('toolShowcaseWidth').clamp(190.0, 320.0).toDouble();
                   final panelHeight = _settings.getDouble('toolShowcaseHeight').clamp(180.0, 640.0).toDouble();
                   final distances = <String, double>{
                     'left': _showcaseX,
