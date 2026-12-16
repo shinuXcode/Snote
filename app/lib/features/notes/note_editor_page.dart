@@ -209,6 +209,10 @@ class _NoteEditorPageState extends State<NoteEditorPage> with WidgetsBindingObse
     _settings.addListener(_onEditorSettingsChanged);
     _title.text = widget.note.title;
     _floatingToolbarWidth = _settings.getDouble('floatingToolbarWidth').clamp(0.0, 2000.0).toDouble();
+    // Move the old default showcase width down while preserving custom sizes.
+    if (_settings.getDouble('toolShowcaseWidth') == 230.0) {
+      unawaited(_settings.setDouble('toolShowcaseWidth', 205.0));
+    }
     _registerCurrentOpenTab();
     _snoteOpenNoteTabs.addListener(_onOpenTabsChanged);
     try {
@@ -3069,11 +3073,11 @@ class _NoteEditorPageState extends State<NoteEditorPage> with WidgetsBindingObse
               ? currentSize.width
               : movingAxis == Axis.vertical
                   ? currentSize.width
-                  : math.min(viewport.width - 8, 320.0);
+                  : math.min(viewport.width - 8, 420.0);
           final freeHeight = !wasDocked
               ? currentSize.height
               : movingAxis == Axis.vertical
-                  ? math.min(viewport.height - 62, 320.0)
+                  ? math.min(viewport.height - 62, 420.0)
                   : currentSize.height;
           var origin = Offset(_toolbarX, _toolbarY);
           if (_docked) {
