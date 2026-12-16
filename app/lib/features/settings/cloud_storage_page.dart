@@ -348,6 +348,40 @@ class _CloudStoragePageState extends State<CloudStoragePage> {
     ),
   );
 
+  Future<void> _selectProvider(String value) async {
+    if (_busy || value == _provider) return;
+    setState(() {
+      _provider = value;
+      _saved = false;
+      _status = null;
+    });
+    await _tokens.saveProvider(value);
+    if (value != 'webdav') {
+      _accessToken.text = await _tokens.read(value) ?? '';
+    }
+    if (mounted) setState(() {});
+  }
+
+  Widget _providerChoice(String value, String label, IconData icon) {
+    final selected = _provider == value;
+    final colors = Theme.of(context).colorScheme;
+    return ChoiceChip(
+      avatar: Icon(icon, size: 18),
+      label: Text(label),
+      selected: selected,
+      onSelected: _busy ? null : (_) => unawaited(_selectProvider(value)),
+      selectedColor: colors.primaryContainer,
+      side: BorderSide(
+        color: selected ? colors.primary : colors.outlineVariant,
+        width: selected ? 1.5 : 1,
+      ),
+      labelStyle: TextStyle(
+        color: selected ? colors.onPrimaryContainer : colors.onSurface,
+        fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
@@ -377,24 +411,15 @@ class _CloudStoragePageState extends State<CloudStoragePage> {
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         const Text('Storage provider', style: TextStyle(fontWeight: FontWeight.w800)),
                         const SizedBox(height: 8),
-                        DropdownButtonFormField<String>(
-                          value: _provider,
-                          decoration: const InputDecoration(border: OutlineInputBorder()),
-                          items: const [
-                            DropdownMenuItem(value: 'webdav', child: Text('Nextcloud / ownCloud / WebDAV')),
-                            DropdownMenuItem(value: 'google_drive', child: Text('Google Drive')),
-                            DropdownMenuItem(value: 'dropbox', child: Text('Dropbox')),
-                            DropdownMenuItem(value: 'onedrive', child: Text('Microsoft OneDrive')),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            _providerChoice('webdav', 'Nextcloud / WebDAV', Icons.cloud_outlined),
+                            _providerChoice('google_drive', 'Google Drive', Icons.add_to_drive_rounded),
+                            _providerChoice('dropbox', 'Dropbox', Icons.inventory_2_outlined),
+                            _providerChoice('onedrive', 'OneDrive', Icons.cloud_queue_rounded),
                           ],
-                          onChanged: _busy ? null : (value) async {
-                            if (value == null) return;
-                            setState(() { _provider = value; _saved = false; _status = null; });
-                            await _tokens.saveProvider(value);
-                            if (value != 'webdav') {
-                              _accessToken.text = await _tokens.read(value) ?? '';
-                            }
-                            if (mounted) setState(() {});
-                          },
                         ),
                         const SizedBox(height: 12),
                         if (isWebDav) ...[
