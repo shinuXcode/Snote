@@ -208,7 +208,7 @@ class _NoteEditorPageState extends State<NoteEditorPage> with WidgetsBindingObse
     );
     WidgetsBinding.instance.addObserver(this);
     _settings.addListener(_onEditorSettingsChanged);
-    if (kIsWeb) unawaited(BrowserContextMenu.disable());
+    if (kIsWeb) unawaited(BrowserContextMenu.disableContextMenu());
     _title.text = widget.note.title;
     _floatingToolbarWidth = _settings.getDouble('floatingToolbarWidth').clamp(0.0, 2000.0).toDouble();
     // Move the old default showcase width down while preserving custom sizes.
@@ -1040,7 +1040,7 @@ class _NoteEditorPageState extends State<NoteEditorPage> with WidgetsBindingObse
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _settings.removeListener(_onEditorSettingsChanged);
-    if (kIsWeb) unawaited(BrowserContextMenu.enable());
+    if (kIsWeb) unawaited(BrowserContextMenu.enableContextMenu());
     _viewportIslandTimer?.cancel();
     _snoteOpenNoteTabs.removeListener(_onOpenTabsChanged);
     _saveTimer?.cancel();

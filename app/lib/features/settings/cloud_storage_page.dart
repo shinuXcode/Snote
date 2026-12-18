@@ -366,22 +366,26 @@ class _CloudStoragePageState extends State<CloudStoragePage> {
   Widget _providerChoice(String value, String label, IconData icon) {
     final selected = _provider == value;
     final colors = Theme.of(context).colorScheme;
-    return ChoiceChip(
-      avatar: Icon(icon, size: 18),
-      label: Text(label),
-      selected: selected,
-      onSelected: _busy ? null : (_) => unawaited(_selectProvider(value)),
-      selectedColor: colors.surfaceContainerHighest,
-      backgroundColor: colors.surface,
-      showCheckmark: true,
-      side: BorderSide(
-        color: selected ? colors.primary : colors.outlineVariant,
-        width: selected ? 1.5 : 1,
+    return Theme(
+      data: Theme.of(context).copyWith(
+        splashFactory: NoSplash.splashFactory,
       ),
-      splashFactory: NoSplash.splashFactory,
-      labelStyle: TextStyle(
-        color: selected ? colors.primary : colors.onSurface,
-        fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+      child: ChoiceChip(
+        avatar: Icon(icon, size: 18),
+        label: Text(label),
+        selected: selected,
+        onSelected: _busy ? null : (_) => unawaited(_selectProvider(value)),
+        selectedColor: colors.surfaceContainerHighest,
+        backgroundColor: colors.surface,
+        showCheckmark: true,
+        side: BorderSide(
+          color: selected ? colors.primary : colors.outlineVariant,
+          width: selected ? 1.5 : 1,
+        ),
+        labelStyle: TextStyle(
+          color: selected ? colors.primary : colors.onSurface,
+          fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+        ),
       ),
     );
   }
