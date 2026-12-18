@@ -368,24 +368,24 @@ class _CloudStoragePageState extends State<CloudStoragePage> {
     final colors = Theme.of(context).colorScheme;
     return Theme(
       data: Theme.of(context).copyWith(
-        ),
+        splashFactory: NoSplash.splashFactory,
+      ),
       child: ChoiceChip(
-      avatar: Icon(icon, size: 18),
-      label: Text(label),
-      selected: selected,
-      onSelected: _busy ? null : (_) => unawaited(_selectProvider(value)),
-      selectedColor: colors.surfaceContainerHighest,
-      backgroundColor: colors.surface,
-      showCheckmark: true,
-      side: BorderSide(
-        color: selected ? colors.primary : colors.outlineVariant,
-        width: selected ? 1.5 : 1,
-      ),
-      splashFactory: NoSplash.splashFactory,
-      labelStyle: TextStyle(
-        color: selected ? colors.primary : colors.onSurface,
-        fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-      ),
+        avatar: Icon(icon, size: 18),
+        label: Text(label),
+        selected: selected,
+        onSelected: _busy ? null : (_) => unawaited(_selectProvider(value)),
+        selectedColor: colors.surfaceContainerHighest,
+        backgroundColor: colors.surface,
+        showCheckmark: true,
+        side: BorderSide(
+          color: selected ? colors.primary : colors.outlineVariant,
+          width: selected ? 1.5 : 1,
+        ),
+        labelStyle: TextStyle(
+          color: selected ? colors.primary : colors.onSurface,
+          fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+        ),
       ),
     );
   }
