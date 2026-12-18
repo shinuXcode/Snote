@@ -11,6 +11,8 @@ bool usesSplitNoteWorkspace({
 }) {
   final touchPlatform =
       platform == TargetPlatform.android || platform == TargetPlatform.iOS;
-  final minimumWidth = touchPlatform ? 960.0 : 1120.0;
+  // Keep touch devices in the same focused notebook flow in landscape;
+  // reserve the master-detail split for very wide tablet/desktop windows.
+  final minimumWidth = touchPlatform ? 1440.0 : 1120.0;
   return width >= minimumWidth;
 }

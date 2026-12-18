@@ -8,6 +8,8 @@ import 'package:flutter/material.dart';
 
 import '../../core/settings/app_settings.dart';
 import '../../data/cloud/cloud_sync_coordinator.dart';
+import '../../data/cloud/cloud_storage_adapters.dart';
+import '../../data/cloud/webdav_settings_store.dart';
 import '../../data/local/folder_repository.dart';
 import '../../data/local/file_document_repository.dart';
 import '../../data/local/note_repository.dart';
@@ -19,6 +21,7 @@ import '../folders/folder_cover_art.dart';
 import '../folders/folder_cover_library_page.dart';
 import '../pdf/pdf_annotation_page.dart';
 import '../settings/settings_page.dart';
+import '../settings/cloud_storage_page.dart';
 import '../settings/local_backups_page.dart';
 import '../share/qr_import_page.dart';
 import '../share/qr_transfer_page.dart';
@@ -58,6 +61,8 @@ class _NotesHomePageState extends State<NotesHomePage> with WidgetsBindingObserv
   LocalNote? _selected;
   bool _loading = true;
   bool _searchVisible = false;
+  bool _byocReminderVisible = false;
+  bool _byocReminderDismissed = false;
   Timer? _searchDebounce;
   int _loadGeneration = 0;
   int _homeNoteRenderLimit = 60;
@@ -88,8 +93,68 @@ class _NotesHomePageState extends State<NotesHomePage> with WidgetsBindingObserv
     _search.addListener(_onSearchChanged);
     unawaited(_initializeIncomingShareListener());
     unawaited(_load());
+    if (kIsWeb) unawaited(_checkWebByocConnection());
     unawaited(CloudSyncCoordinator.instance.requestSync(reason: 'app opened'));
   }
+
+  Future<void> _checkWebByocConnection() async {
+    if (!kIsWeb) return;
+    var configured = false;
+    try {
+      final tokens = CloudProviderTokenStore();
+      final provider = await tokens.readProvider();
+      if (provider == 'webdav') {
+        configured = await WebDavSettingsStore().read() != null;
+      } else {
+        configured = (await tokens.read(provider))?.trim().isNotEmpty == true;
+      }
+    } catch (error) {
+      debugPrint('Snotee could not inspect BYOC connection state: $error');
+    }
+    if (mounted && !_byocReminderDismissed) {
+      setState(() => _byocReminderVisible = !configured);
+    }
+  }
+
+  Widget _webByocReminder() => Container(
+        margin: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        decoration: BoxDecoration(
+          color: Theme.of(context).colorScheme.surfaceContainerHighest,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
+        ),
+        child: Row(
+          children: [
+            Icon(Icons.cloud_off_outlined, color: Theme.of(context).colorScheme.primary),
+            const SizedBox(width: 10),
+            const Expanded(
+              child: Text(
+                'Your notes are saved locally. Connect your own cloud storage for encrypted cross-device sync.',
+                maxLines: 3,
+              ),
+            ),
+            TextButton(
+              onPressed: () async {
+                await Navigator.of(context).push<void>(
+                  MaterialPageRoute<void>(builder: (_) => const CloudStoragePage()),
+                );
+                await _checkWebByocConnection();
+              },
+              child: const Text('Connect'),
+            ),
+            IconButton(
+              tooltip: 'Dismiss reminder',
+              visualDensity: VisualDensity.compact,
+              onPressed: () => setState(() {
+                _byocReminderDismissed = true;
+                _byocReminderVisible = false;
+              }),
+              icon: const Icon(Icons.close_rounded, size: 18),
+            ),
+          ],
+        ),
+      );
 
   Future<void> _initializeIncomingShareListener() async {
     final isMobile = !kIsWeb &&
@@ -1417,9 +1482,9 @@ class _NotesHomePageState extends State<NotesHomePage> with WidgetsBindingObserv
         },
       );
 
-  /// Beta 79's new notebook launch panel. Feature-specific destinations remain
+  /// Notebook launch panel. Feature-specific destinations remain
   /// available from the existing action sheet; these are only quick shortcuts.
-  Widget _beta79WelcomePanel({bool compact = false}) {
+  Widget _notebookWelcomePanel({bool compact = false}) {
     return LayoutBuilder(
       builder: (context, constraints) {
         final narrow = constraints.maxWidth < 520;
@@ -1492,7 +1557,7 @@ class _NotesHomePageState extends State<NotesHomePage> with WidgetsBindingObserv
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const Text(
-                      'TIDAL INK  •  BETA 79',
+                      'SNOTEE  •  NOTEBOOK',
                       style: TextStyle(
                         color: Color(0xFF9FE0D1),
                         fontSize: 10,
@@ -1515,7 +1580,7 @@ class _NotesHomePageState extends State<NotesHomePage> with WidgetsBindingObserv
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           const Text(
-                            'TIDAL INK  •  BETA 79',
+                            'SNOTEE  •  NOTEBOOK',
                             style: TextStyle(
                               color: Color(0xFF9FE0D1),
                               fontSize: 10,
@@ -1615,8 +1680,9 @@ class _NotesHomePageState extends State<NotesHomePage> with WidgetsBindingObserv
                 onToggleSearch: () => setState(() { _searchVisible = !_searchVisible; if (!_searchVisible) _search.clear(); }),
                 onToggleView: _toggleGridView,
               ),
+              if (kIsWeb && _byocReminderVisible) _webByocReminder(),
               if (screenWidth >= 1120 && screenHeight >= 620)
-                _beta79WelcomePanel(compact: true),
+                _notebookWelcomePanel(compact: true),
               _Breadcrumbs(
                 items: _breadcrumbs,
                 onBack: _goBackFolder,
@@ -1764,7 +1830,8 @@ class _NotesHomePageState extends State<NotesHomePage> with WidgetsBindingObserv
             ],
           ),
         ),
-        _beta79WelcomePanel(),
+        if (kIsWeb && _byocReminderVisible) _webByocReminder(),
+        _notebookWelcomePanel(),
         if (_searchVisible) ...[
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 2, 16, 8),

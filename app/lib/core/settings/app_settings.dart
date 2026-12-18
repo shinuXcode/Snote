@@ -43,7 +43,7 @@ class SnoteSettings extends ChangeNotifier {
     'editorV2ToolbarPaddingTop': 0.0,
     'editorV2ToolbarPaddingRight': 0.0,
     'editorV2ToolbarPaddingBottom': 0.0,
-    'toolShowcaseWidth': 230.0,
+    'toolShowcaseWidth': 205.0,
     'toolShowcaseHeight': 300.0,
   };
 

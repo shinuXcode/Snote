@@ -209,6 +209,10 @@ class _NoteEditorPageState extends State<NoteEditorPage> with WidgetsBindingObse
     _settings.addListener(_onEditorSettingsChanged);
     _title.text = widget.note.title;
     _floatingToolbarWidth = _settings.getDouble('floatingToolbarWidth').clamp(0.0, 2000.0).toDouble();
+    // Move the old default showcase width down while preserving custom sizes.
+    if (_settings.getDouble('toolShowcaseWidth') == 230.0) {
+      unawaited(_settings.setDouble('toolShowcaseWidth', 205.0));
+    }
     _registerCurrentOpenTab();
     _snoteOpenNoteTabs.addListener(_onOpenTabsChanged);
     try {
@@ -4238,7 +4242,13 @@ class _NoteEditorPageState extends State<NoteEditorPage> with WidgetsBindingObse
 
   Widget _toolGlyph(CanvasTool tool, {double size = 18}) {
     final scheme = Theme.of(context).colorScheme;
-    final color = _tool == tool ? scheme.onPrimaryContainer : scheme.onSurface;
+    final isInkTool = tool.isPen ||
+        tool == CanvasTool.highlighter ||
+        tool == CanvasTool.marker ||
+        tool == CanvasTool.brush;
+    final color = _tool == tool
+        ? (isInkTool ? (_toolColorOverrides[tool.name] ?? _penColor) : scheme.onPrimaryContainer)
+        : scheme.onSurface;
     const illustratedTools = <CanvasTool>{
       CanvasTool.ballpoint,
       CanvasTool.fountain,
@@ -4394,7 +4404,7 @@ class _NoteEditorPageState extends State<NoteEditorPage> with WidgetsBindingObse
         borderRadius: BorderRadius.circular(18),
         clipBehavior: Clip.antiAlias,
         child: SizedBox(
-          width: _settings.getDouble('toolShowcaseWidth').clamp(190.0, 420.0).toDouble(),
+          width: _settings.getDouble('toolShowcaseWidth').clamp(190.0, 320.0).toDouble(),
           height: _settings.getDouble('toolShowcaseHeight').clamp(180.0, 640.0).toDouble(),
           child: Column(
             mainAxisSize: MainAxisSize.max,
@@ -4402,7 +4412,7 @@ class _NoteEditorPageState extends State<NoteEditorPage> with WidgetsBindingObse
               GestureDetector(
                 onPanUpdate: (details) {
                   final size = MediaQuery.sizeOf(context);
-                  final panelWidth = _settings.getDouble('toolShowcaseWidth').clamp(190.0, 420.0).toDouble();
+                  final panelWidth = _settings.getDouble('toolShowcaseWidth').clamp(190.0, 320.0).toDouble();
                   final panelHeight = _settings.getDouble('toolShowcaseHeight').clamp(180.0, 640.0).toDouble();
                   final panelObject = _showcaseKey.currentContext?.findRenderObject();
                   final stackObject = _editorStackKey.currentContext?.findRenderObject();
@@ -4418,7 +4428,7 @@ class _NoteEditorPageState extends State<NoteEditorPage> with WidgetsBindingObse
                 },
                 onPanEnd: (_) {
                   final size = MediaQuery.sizeOf(context);
-                  final panelWidth = _settings.getDouble('toolShowcaseWidth').clamp(190.0, 420.0).toDouble();
+                  final panelWidth = _settings.getDouble('toolShowcaseWidth').clamp(190.0, 320.0).toDouble();
                   final panelHeight = _settings.getDouble('toolShowcaseHeight').clamp(180.0, 640.0).toDouble();
                   final distances = <String, double>{
                     'left': _showcaseX,

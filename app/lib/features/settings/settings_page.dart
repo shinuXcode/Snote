@@ -162,8 +162,8 @@ class _SettingsPageState extends State<SettingsPage> {
           key: 'toolShowcaseWidth',
           title: 'Pen showcase width',
           min: 190,
-          max: 420,
-          divisions: 46,
+          max: 320,
+          divisions: 26,
           unit: 'px',
         ),
         _dimensionSlider(
@@ -183,7 +183,7 @@ class _SettingsPageState extends State<SettingsPage> {
           onTap: () async {
             await _settings.setDouble('editorV2ToolbarLength', 360);
             await _settings.setDouble('editorV2ToolbarThickness', 34);
-            await _settings.setDouble('toolShowcaseWidth', 230);
+            await _settings.setDouble('toolShowcaseWidth', 205);
             await _settings.setDouble('toolShowcaseHeight', 300);
           },
         ),

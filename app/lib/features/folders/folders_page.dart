@@ -77,15 +77,49 @@ class _FoldersPageState extends State<FoldersPage> {
   }
 
   Future<void> _moveNote(LocalNote note) async {
-    final roots = await _folders.list();
-    final choice = await showModalBottomSheet<String?>(context: context, showDragHandle: true, builder: (_) => SafeArea(
-      child: ListView(shrinkWrap: true, children: [
-        const ListTile(title: Text('Move note', style: TextStyle(fontWeight: FontWeight.w900))),
-        ListTile(title: const Text('Root / All notes'), leading: const Icon(Icons.home_work_outlined), onTap: () => Navigator.pop(context, null)),
-        ...roots.map((f) => ListTile(title: Text(f.name), leading: const Icon(Icons.folder_rounded), onTap: () => Navigator.pop(context, f.id))),
-      ]),
-    ));
-    await _notes.moveToFolder(note.id, choice);
+    final folders = await _folders.listAllVisible();
+    final byId = <String, LocalFolder>{for (final folder in folders) folder.id: folder};
+
+    String folderPath(LocalFolder folder) {
+      final parts = <String>[folder.name];
+      final visited = <String>{folder.id};
+      var parentId = folder.parentId;
+      while (parentId != null && visited.add(parentId)) {
+        final parent = byId[parentId];
+        if (parent == null) break;
+        parts.add(parent.name);
+        parentId = parent.parentId;
+      }
+      return parts.reversed.join(' / ');
+    }
+
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            const ListTile(
+              title: Text('Move note', style: TextStyle(fontWeight: FontWeight.w900)),
+              subtitle: Text('Choose any folder, including nested folders.'),
+            ),
+            ListTile(
+              title: const Text('Root / All notes'),
+              leading: const Icon(Icons.home_work_outlined),
+              onTap: () => Navigator.pop(sheetContext, ''),
+            ),
+            ...folders.map((folder) => ListTile(
+              title: Text(folderPath(folder)),
+              leading: const Icon(Icons.folder_rounded),
+              onTap: () => Navigator.pop(sheetContext, folder.id),
+            )),
+          ],
+        ),
+      ),
+    );
+    if (choice == null) return;
+    await _notes.moveToFolder(note.id, choice.isEmpty ? null : choice);
     await _load();
   }
 
