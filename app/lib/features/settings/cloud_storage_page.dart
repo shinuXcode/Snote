@@ -366,7 +366,10 @@ class _CloudStoragePageState extends State<CloudStoragePage> {
   Widget _providerChoice(String value, String label, IconData icon) {
     final selected = _provider == value;
     final colors = Theme.of(context).colorScheme;
-    return ChoiceChip(
+    return Theme(
+      data: Theme.of(context).copyWith(
+        ),
+      child: ChoiceChip(
       avatar: Icon(icon, size: 18),
       label: Text(label),
       selected: selected,
@@ -382,6 +385,7 @@ class _CloudStoragePageState extends State<CloudStoragePage> {
       labelStyle: TextStyle(
         color: selected ? colors.primary : colors.onSurface,
         fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+      ),
       ),
     );
   }
