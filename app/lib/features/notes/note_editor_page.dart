@@ -4896,9 +4896,7 @@ class _NoteEditorPageState extends State<NoteEditorPage> with WidgetsBindingObse
                 onTap: () => _selectTool(tool),
                 child: Ink(
                   decoration: BoxDecoration(
-                    color: _tool == tool
-                        ? Theme.of(context).colorScheme.primaryContainer
-                        : Theme.of(context).colorScheme.surfaceContainerHighest,
+                    color: Theme.of(context).colorScheme.surfaceContainerHighest,
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(
                       color: _tool == tool
