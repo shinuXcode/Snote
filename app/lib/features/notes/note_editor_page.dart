@@ -2595,10 +2595,11 @@ class _NoteEditorPageState extends State<NoteEditorPage> with WidgetsBindingObse
           height: 48,
           child: Row(
             children: [
-              Padding(
-                padding: const EdgeInsets.only(left: 8, right: 4),
-                child: SnoteLogo(size: 22, showWordmark: !compact),
-              ),
+              if (!compact)
+                const Padding(
+                  padding: EdgeInsets.only(left: 8, right: 4),
+                  child: SnoteLogo(size: 22, showWordmark: true),
+                ),
               _compactAction(
                 tooltip: 'Back to notes',
                 icon: Icons.menu_rounded,
