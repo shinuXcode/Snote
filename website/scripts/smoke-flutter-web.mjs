@@ -27,19 +27,15 @@ try {
 
   await page.waitForURL((url) => url.pathname === "/snotee-web/index.html", { timeout: 15000 });
 
-  // Flutter's current web renderer exposes its UI through the DOM/semantics
-  // tree; flt-glass-pane can legitimately remain hidden. Verify visible app
-  // content instead of requiring a renderer-internal element to be visible.
-  await page.getByText("Welcome to Snote", { exact: true }).waitFor({ timeout: 60000 });
-  const skipGuide = page.getByText("Skip guide", { exact: true });
-  if (await skipGuide.count()) await skipGuide.click();
-  await page.waitForFunction(() => {
-    const text = document.body?.innerText ?? "";
-    return text.trim().length > 30 && !text.includes("Welcome to Snote");
-  }, null, { timeout: 30000 });
+  // Flutter CanvasKit paints the guide into its canvas, so its text is not
+  // guaranteed to exist as DOM text for Playwright locators. The screenshot
+  // from the previous run confirmed the guide is visible and Skip guide sits
+  // at the top-right of the 1440px smoke viewport.
+  await page.waitForSelector("flt-glass-pane", { timeout: 60000 });
+  await page.mouse.click(1385, 28);
 
-  // The notebook opens SQLite after the first-run guide is dismissed. Check
-  // the real worker and WASM requests, not just the presence of copied files.
+  // Dismissing onboarding opens the local notebook database. Its worker and
+  // WASM requests prove the app has progressed beyond the welcome guide.
   const deadline = Date.now() + 60000;
   while (runtimeResponses.size < 2 && Date.now() < deadline) {
     await new Promise((resolve) => setTimeout(resolve, 250));

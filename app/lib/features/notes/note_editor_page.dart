@@ -35,6 +35,7 @@ import '../../canvas_engine/widgets/snote_canvas_controller.dart';
 import '../../core/security/note_lock_service.dart';
 import '../../core/settings/app_settings.dart';
 import '../../ui/snote_tool_glyph.dart';
+import '../../ui/snote_logo.dart';
 import '../../data/cloud/cloud_sync_coordinator.dart';
 import '../../data/local/file_document_repository.dart';
 import '../../data/local/note_repository.dart';
@@ -207,6 +208,7 @@ class _NoteEditorPageState extends State<NoteEditorPage> with WidgetsBindingObse
     );
     WidgetsBinding.instance.addObserver(this);
     _settings.addListener(_onEditorSettingsChanged);
+    if (kIsWeb) unawaited(BrowserContextMenu.disable());
     _title.text = widget.note.title;
     _floatingToolbarWidth = _settings.getDouble('floatingToolbarWidth').clamp(0.0, 2000.0).toDouble();
     // Move the old default showcase width down while preserving custom sizes.
@@ -1038,6 +1040,7 @@ class _NoteEditorPageState extends State<NoteEditorPage> with WidgetsBindingObse
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _settings.removeListener(_onEditorSettingsChanged);
+    if (kIsWeb) unawaited(BrowserContextMenu.enable());
     _viewportIslandTimer?.cancel();
     _snoteOpenNoteTabs.removeListener(_onOpenTabsChanged);
     _saveTimer?.cancel();
@@ -2592,6 +2595,11 @@ class _NoteEditorPageState extends State<NoteEditorPage> with WidgetsBindingObse
           height: 48,
           child: Row(
             children: [
+              if (!compact)
+                const Padding(
+                  padding: EdgeInsets.only(left: 8, right: 4),
+                  child: SnoteLogo(size: 22, showWordmark: true),
+                ),
               _compactAction(
                 tooltip: 'Back to notes',
                 icon: Icons.menu_rounded,
@@ -4247,7 +4255,7 @@ class _NoteEditorPageState extends State<NoteEditorPage> with WidgetsBindingObse
         tool == CanvasTool.marker ||
         tool == CanvasTool.brush;
     final color = _tool == tool
-        ? (isInkTool ? (_toolColorOverrides[tool.name] ?? _penColor) : scheme.onPrimaryContainer)
+        ? (isInkTool ? (_toolColorOverrides[tool.name] ?? _penColor) : scheme.primary)
         : scheme.onSurface;
     const illustratedTools = <CanvasTool>{
       CanvasTool.ballpoint,
@@ -4273,8 +4281,20 @@ class _NoteEditorPageState extends State<NoteEditorPage> with WidgetsBindingObse
           padding: EdgeInsets.zero,
           visualDensity: const VisualDensity(horizontal: -4, vertical: -4),
           style: IconButton.styleFrom(
-            backgroundColor: _tool == tool ? Theme.of(context).colorScheme.primaryContainer : null,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+            backgroundColor: _tool == tool
+                ? Theme.of(context).colorScheme.surfaceContainerHighest
+                : Colors.transparent,
+            overlayColor: Colors.transparent,
+            splashFactory: NoSplash.splashFactory,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(8),
+              side: BorderSide(
+                color: _tool == tool
+                    ? Theme.of(context).colorScheme.primary
+                    : Colors.transparent,
+                width: 1.2,
+              ),
+            ),
           ),
           icon: _toolGlyph(tool, size: 20),
           tooltip: '${tool.label} (double-tap for options)',
@@ -4872,12 +4892,12 @@ class _NoteEditorPageState extends State<NoteEditorPage> with WidgetsBindingObse
               onDoubleTapDown: (details) => _showInlineToolOptions(tool, details.globalPosition),
               child: InkWell(
                 borderRadius: BorderRadius.circular(12),
+                splashFactory: NoSplash.splashFactory,
+                overlayColor: const WidgetStatePropertyAll(Colors.transparent),
                 onTap: () => _selectTool(tool),
                 child: Ink(
                   decoration: BoxDecoration(
-                    color: _tool == tool
-                        ? Theme.of(context).colorScheme.primaryContainer
-                        : Theme.of(context).colorScheme.surfaceContainerHighest,
+                    color: Theme.of(context).colorScheme.surfaceContainerHighest,
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(
                       color: _tool == tool
