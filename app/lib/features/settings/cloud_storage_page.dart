@@ -371,13 +371,16 @@ class _CloudStoragePageState extends State<CloudStoragePage> {
       label: Text(label),
       selected: selected,
       onSelected: _busy ? null : (_) => unawaited(_selectProvider(value)),
-      selectedColor: colors.primaryContainer,
+      selectedColor: colors.surfaceContainerHighest,
+      backgroundColor: colors.surface,
+      showCheckmark: true,
       side: BorderSide(
         color: selected ? colors.primary : colors.outlineVariant,
         width: selected ? 1.5 : 1,
       ),
+      splashFactory: NoSplash.splashFactory,
       labelStyle: TextStyle(
-        color: selected ? colors.onPrimaryContainer : colors.onSurface,
+        color: selected ? colors.primary : colors.onSurface,
         fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
       ),
     );
@@ -388,7 +391,30 @@ class _CloudStoragePageState extends State<CloudStoragePage> {
     final colors = Theme.of(context).colorScheme;
     final isWebDav = _provider == 'webdav';
     return Scaffold(
-      appBar: AppBar(title: const Text('Your Cloud Storage')),
+      appBar: AppBar(
+        titleSpacing: 12,
+        title: const Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text('Cloud storage', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+            Text('Bring your own cloud', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w400)),
+          ],
+        ),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 14),
+            child: Chip(
+              avatar: Icon(
+                _saved ? Icons.cloud_done_rounded : Icons.cloud_off_outlined,
+                size: 16,
+              ),
+              label: Text(_saved ? 'Connected' : 'Not connected'),
+              visualDensity: VisualDensity.compact,
+            ),
+          ),
+        ],
+      ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : Center(
@@ -403,7 +429,7 @@ class _CloudStoragePageState extends State<CloudStoragePage> {
                         style: Theme.of(context).textTheme.headlineSmall),
                     const SizedBox(height: 6),
                     const Text(
-                      'Choose storage you control. Snotee encrypts notebook snapshots before uploading them; there is no Snotee-hosted database or storage bucket.',
+                      'Your notebooks always stay on this device first. Connect a cloud provider only when you want encrypted backup and cross-device sync. Disconnecting never deletes local notes.',
                       textAlign: TextAlign.center,
                     ),
                     const SizedBox(height: 14),
@@ -486,7 +512,7 @@ class _CloudStoragePageState extends State<CloudStoragePage> {
                         SwitchListTile.adaptive(
                           contentPadding: EdgeInsets.zero,
                           title: const Text('Automatically sync after edits and when reopening the app'),
-                          subtitle: const Text('Requires a saved sync password and a valid provider token. Runs when network access is available.'),
+                          subtitle: const Text('Requires a tested provider connection and a saved vault password. Runs only when network access is available.'),
                           value: _autoSync,
                           onChanged: _busy || !_saved ? null : _setAutoSync,
                         ),
