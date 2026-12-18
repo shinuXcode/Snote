@@ -10,7 +10,7 @@ void main() {
         isFalse,
       );
       expect(
-        usesSplitNoteWorkspace(platform: TargetPlatform.android, width: 960),
+        usesSplitNoteWorkspace(platform: TargetPlatform.android, width: 1440),
         isTrue,
       );
       expect(
@@ -25,7 +25,7 @@ void main() {
         isFalse,
       );
       expect(
-        usesSplitNoteWorkspace(platform: TargetPlatform.iOS, width: 1024),
+        usesSplitNoteWorkspace(platform: TargetPlatform.iOS, width: 1440),
         isTrue,
       );
     });
