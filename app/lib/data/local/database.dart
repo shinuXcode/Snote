@@ -101,14 +101,9 @@ class SnoteDatabase {
             declaration: 'INTEGER NOT NULL DEFAULT 0',
           );
         }
-        if (oldVersion < 14) {
-          await db.execute('DROP TABLE IF EXISTS sync_queue');
-          await db.execute('DROP TABLE IF EXISTS sync_metadata');
-          await db.execute('DROP TABLE IF EXISTS sync_operations');
-          await db.execute('DROP TABLE IF EXISTS sync_device_cursors');
-          await db.execute('DROP TABLE IF EXISTS sync_applied_packs');
-          await db.execute('DROP TABLE IF EXISTS sync_conflicts');
-        }
+        // Retain legacy sync tables on upgrade. They may contain recovery
+        // metadata from older installations; do not discard user data here.
+
       },
       onOpen: (db) async {
         await db.execute(
