@@ -1265,7 +1265,9 @@ class _EditorV2PageState extends State<EditorV2Page>
               visualDensity: VisualDensity.compact,
               tooltip: '${tool.label} • double-tap for settings',
               onPressed: () => _selectTool(tool),
-              icon: _toolGlyph(tool, size: 19),
+              isSelected: _tool == tool,
+              selectedIcon: _activeToolGlyph(tool, size: 19),
+              icon: _activeToolGlyph(tool, size: 19),
             ),
           ),
         ),
@@ -1304,11 +1306,11 @@ class _EditorV2PageState extends State<EditorV2Page>
                   ? Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        _toolGlyph(tool, size: 14),
+                        _activeToolGlyph(tool, size: 14),
                         Text(_size.toStringAsFixed(1), style: const TextStyle(fontSize: 7, height: 1)),
                       ],
                     )
-                  : _toolGlyph(tool, size: 16),
+                  : _activeToolGlyph(tool, size: 16),
             ),
           ),
         ),
@@ -7014,6 +7016,18 @@ class _EditorV2PageState extends State<EditorV2Page>
     }
   }
 
+  // Tool selection is owned by the editor; the same state drives every placement.
+  Widget _activeToolGlyph(CanvasTool tool, {double size = 18}) {
+    final scheme = Theme.of(context).colorScheme;
+    final active = _tool == tool;
+    return TweenAnimationBuilder<Color?>(
+      tween: ColorTween(end: active ? scheme.primary : scheme.onSurfaceVariant),
+      duration: const Duration(milliseconds: 200),
+      curve: Curves.ease,
+      builder: (context, color, _) => _toolGlyph(tool, size: size, color: color),
+    );
+  }
+
   Widget _toolGlyph(
     CanvasTool tool, {
     double size = 18,
@@ -7048,7 +7062,7 @@ class _EditorV2PageState extends State<EditorV2Page>
                 onTapDown: (details) => _toolSettingsAnchor = details.globalPosition,
                 onDoubleTap: () => _strokeSettings(tool, _toolSettingsAnchor),
                 onTap: () => _selectTool(tool),
-                child: SizedBox(width: 30, height: 30, child: Stack(alignment: Alignment.center, children: [_toolGlyph(tool, size: 18, color: _tool == tool ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.onSurface), if (_tool == tool) Positioned(bottom: 1, child: Container(width: 4, height: 4, decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary, shape: BoxShape.circle))) ])),
+                child: SizedBox(width: 30, height: 30, child: Stack(alignment: Alignment.center, children: [_activeToolGlyph(tool, size: 18), if (_tool == tool) Positioned(bottom: 1, child: Container(width: 4, height: 4, decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary, shape: BoxShape.circle))) ])),
               ),
             ),
           ),
