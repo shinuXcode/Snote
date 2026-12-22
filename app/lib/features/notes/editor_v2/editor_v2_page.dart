@@ -1235,7 +1235,8 @@ class _EditorV2PageState extends State<EditorV2Page>
               padding: EdgeInsets.zero,
               constraints: const BoxConstraints.tightFor(width: 28, height: 28),
               onPressed: () => _activateSpecialTool(key),
-              icon: Icon(icon, size: 17),
+              isSelected: (timer && _showFloatingTimer) || (webSearch && _showBrowserPanel),
+              icon: _animatedActionIcon(icon, active: (timer && _showFloatingTimer) || (webSearch && _showBrowserPanel)),
             ),
           ),
         ),
@@ -7016,6 +7017,16 @@ class _EditorV2PageState extends State<EditorV2Page>
     }
   }
 
+  Widget _animatedActionIcon(IconData icon, {bool active = false, Color? color, double size = 17}) {
+    final scheme = Theme.of(context).colorScheme;
+    return TweenAnimationBuilder<Color?>(
+      tween: ColorTween(end: color ?? (active ? scheme.primary : scheme.onSurfaceVariant)),
+      duration: const Duration(milliseconds: 200),
+      curve: Curves.ease,
+      builder: (context, value, _) => Icon(icon, size: size, color: value),
+    );
+  }
+
   // Tool selection is owned by the editor; the same state drives every placement.
   Widget _activeToolGlyph(CanvasTool tool, {double size = 18}) {
     final scheme = Theme.of(context).colorScheme;
@@ -7201,6 +7212,7 @@ class _EditorV2PageState extends State<EditorV2Page>
       required IconData icon,
       required VoidCallback onPressed,
       Color? color,
+      bool active = false,
       bool captureAnchor = false,
     }) {
       final button = IconButton(
@@ -7209,7 +7221,8 @@ class _EditorV2PageState extends State<EditorV2Page>
         constraints: const BoxConstraints.tightFor(width: 28, height: 28),
         tooltip: tooltip,
         onPressed: onPressed,
-        icon: Icon(icon, size: 17, color: color),
+        isSelected: active,
+        icon: _animatedActionIcon(icon, active: active, color: color),
       );
       if (!captureAnchor) return button;
       return Listener(
@@ -7218,7 +7231,7 @@ class _EditorV2PageState extends State<EditorV2Page>
       );
     }
     final actions = <Widget>[
-      action(tooltip: _panMode ? 'Exit pan mode' : 'Pan / zoom', icon: _panMode ? Icons.pan_tool : Icons.pan_tool_outlined, onPressed: () => setState(() => _panMode = !_panMode)),
+      action(tooltip: _panMode ? 'Exit pan mode' : 'Pan / zoom', icon: _panMode ? Icons.pan_tool : Icons.pan_tool_outlined, active: _panMode, onPressed: () => setState(() => _panMode = !_panMode)),
       action(
         tooltip: 'Color palette & opacity',
         icon: Icons.palette_outlined,
@@ -7233,7 +7246,7 @@ class _EditorV2PageState extends State<EditorV2Page>
               ? 'Exit watermark cover mode'
               : 'Watermark cover / whiteout (masks only; source PDF unchanged)',
           icon: Icons.layers_clear_rounded,
-          color: _watermarkCoverMode ? Theme.of(context).colorScheme.primary : null,
+          active: _watermarkCoverMode,
           onPressed: _toggleWatermarkCover,
         ),
 
