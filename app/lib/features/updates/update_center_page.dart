@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/config/app_version.dart';
+import 'release_notification_check.dart';
 import '../../data/local/notification_repository.dart';
 import '../../data/local/note_repository.dart';
 import '../../data/local/notebook_transfer_service.dart';
@@ -82,7 +83,7 @@ class _UpdateCenterPageState extends State<UpdateCenterPage> {
       releases.sort((left, right) {
         final leftTag = left['tag_name']?.toString() ?? '';
         final rightTag = right['tag_name']?.toString() ?? '';
-        return _versionParts(rightTag).compareTo(_versionParts(leftTag));
+        return versionParts(rightTag).compareTo(versionParts(leftTag));
       });
       final release = releases.first;
       final tag = release['tag_name']?.toString();
@@ -120,46 +121,11 @@ class _UpdateCenterPageState extends State<UpdateCenterPage> {
   }
 
   bool _isNewer(String candidate, String installed) =>
-      _versionParts(candidate).compareTo(_versionParts(installed)) > 0;
+      versionParts(candidate).compareTo(versionParts(installed)) > 0;
 
   bool get _updateAvailable {
     final latest = _latestVersion;
     return latest != null && _isNewer(latest, currentVersion);
-  }
-
-  _ComparableVersion _versionParts(String value) {
-    final normalized = value.trim().replaceFirst(RegExp(r'^v'), '');
-    final match = RegExp(
-      r'^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+\d+)?$',
-    ).firstMatch(normalized);
-    if (match == null) {
-      final parts = normalized
-          .split('.')
-          .map((part) => int.tryParse(RegExp(r'^\d+').firstMatch(part)?.group(0) ?? '') ?? 0)
-          .toList();
-      while (parts.length < 3) {
-        parts.add(0);
-      }
-      return _ComparableVersion(parts[0], parts[1], parts[2]);
-    }
-    final preRelease = match.group(4);
-    final tokens = preRelease?.toLowerCase().split(RegExp(r'[.-]')) ?? const <String>[];
-    final preReleaseName = tokens.isEmpty ? null : tokens.first;
-    var preReleaseNumber = 0;
-    for (final token in tokens.skip(1)) {
-      final parsed = int.tryParse(token);
-      if (parsed != null) {
-        preReleaseNumber = parsed;
-        break;
-      }
-    }
-    return _ComparableVersion(
-      int.parse(match.group(1)!),
-      int.parse(match.group(2)!),
-      int.parse(match.group(3)!),
-      preRelease: preReleaseName,
-      preReleaseNumber: preReleaseNumber,
-    );
   }
 
   bool _preparingUpdate = false;
@@ -420,48 +386,3 @@ class _UpdateCenterPageState extends State<UpdateCenterPage> {
   }
 }
 
-class _ComparableVersion implements Comparable<_ComparableVersion> {
-  final int major;
-  final int minor;
-  final int patch;
-  final String? preRelease;
-  final int preReleaseNumber;
-
-  const _ComparableVersion(
-    this.major,
-    this.minor,
-    this.patch, {
-    this.preRelease,
-    this.preReleaseNumber = 0,
-  });
-
-  int _stageRank(String? name) {
-    if (name == null) return 4;
-    switch (name) {
-      case 'dev':
-      case 'alpha':
-        return 0;
-      case 'beta':
-        return 1;
-      case 'rc':
-        return 2;
-      default:
-        return 1;
-    }
-  }
-
-  @override
-  int compareTo(_ComparableVersion other) {
-    if (major != other.major) return major.compareTo(other.major);
-    if (minor != other.minor) return minor.compareTo(other.minor);
-    if (patch != other.patch) return patch.compareTo(other.patch);
-    final leftRank = _stageRank(preRelease);
-    final rightRank = _stageRank(other.preRelease);
-    if (leftRank != rightRank) return leftRank.compareTo(rightRank);
-    if (preRelease == null || other.preRelease == null) return 0;
-    if (preRelease != other.preRelease) {
-      return preRelease!.compareTo(other.preRelease!);
-    }
-    return preReleaseNumber.compareTo(other.preReleaseNumber);
-  }
-}
