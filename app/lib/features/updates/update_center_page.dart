@@ -6,6 +6,8 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/config/app_version.dart';
 import '../../data/local/notification_repository.dart';
+import '../../data/local/note_repository.dart';
+import '../../data/local/notebook_transfer_service.dart';
 
 class UpdateCenterPage extends StatefulWidget {
   const UpdateCenterPage({super.key});
@@ -160,6 +162,73 @@ class _UpdateCenterPageState extends State<UpdateCenterPage> {
     );
   }
 
+  bool _preparingUpdate = false;
+
+  // Export through the existing encrypted backup flow. Never delete or
+  // overwrite the local database as part of opening a release.
+  Future<void> _prepareUpdate(Uri release) async {
+    if (_preparingUpdate) return;
+    final password = TextEditingController();
+    final confirmation = TextEditingController();
+    final accepted = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, refresh) => AlertDialog(
+          title: const Text('Back up before updating'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text('Save an encrypted copy of your visible notes, folders and available attachments before opening the release. Keep the password safe.'),
+                TextField(
+                  controller: password,
+                  obscureText: true,
+                  onChanged: (_) => refresh(() {}),
+                  decoration: const InputDecoration(labelText: 'Backup password (8+ characters)'),
+                ),
+                TextField(
+                  controller: confirmation,
+                  obscureText: true,
+                  onChanged: (_) => refresh(() {}),
+                  decoration: const InputDecoration(labelText: 'Confirm password'),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
+            FilledButton(
+              onPressed: password.text.length >= 8 && password.text == confirmation.text
+                  ? () => Navigator.pop(dialogContext, true)
+                  : null,
+              child: const Text('Save backup'),
+            ),
+          ],
+        ),
+      ),
+    );
+    final secret = password.text;
+    password.dispose();
+    confirmation.dispose();
+    if (accepted != true || !mounted) return;
+    setState(() => _preparingUpdate = true);
+    try {
+      final saved = await NotebookTransferService(NoteRepository())
+          .exportEncryptedPicked(password: secret);
+      if (!mounted || saved == null) return;
+      await _open(release);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Backup failed. Update was not opened.')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _preparingUpdate = false);
+    }
+  }
+
   Future<void> _open(Uri uri) async {
     final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
     if (!ok && mounted) {
@@ -258,7 +327,17 @@ class _UpdateCenterPageState extends State<UpdateCenterPage> {
                     ),
                   ],
                   const SizedBox(height: 14),
-                  FilledButton.icon(
+                  if (_updateAvailable) ...[
+                    FilledButton.icon(
+                      onPressed: _preparingUpdate ? null : () => _prepareUpdate(release),
+                      icon: const Icon(Icons.backup_rounded),
+                      label: Text(_preparingUpdate ? 'Preparing backup…' : 'Back up and open update'),
+                    ),
+                    const SizedBox(height: 8),
+                    const Text('Install over the existing app using the same signing key. Do not uninstall.'),
+                    const SizedBox(height: 8),
+                  ],
+                  OutlinedButton.icon(
                     onPressed: () => _open(release),
                     icon: const Icon(Icons.open_in_new_rounded),
                     label: const Text('Open release page'),
