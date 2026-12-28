@@ -23,7 +23,7 @@ class SynadexBridgeRequest {
 
   static SynadexBridgeRequest? tryParse(Uri uri) {
     if (uri.scheme != 'snotee' ||
-        uri.host != 'bridge' ||
+        uri.authority != 'bridge' ||
         uri.pathSegments.length != 2 ||
         uri.pathSegments.first != 'v1' ||
         uri.userInfo.isNotEmpty ||
@@ -42,7 +42,7 @@ class SynadexBridgeRequest {
     final callback = Uri.tryParse(query['callback'] ?? '');
     if (callback == null ||
         callback.scheme != 'synadex' ||
-        callback.host != 'bridge' ||
+        callback.authority != 'bridge' ||
         callback.path != '/v1/result' ||
         callback.userInfo.isNotEmpty ||
         callback.hasQuery ||
@@ -64,7 +64,12 @@ class SynadexBridgeRequest {
           return null;
         }
         final title = query['title']?.trim();
-        if (title != null && (title.isEmpty || title.length > 120)) return null;
+        if (title != null &&
+            (title.isEmpty ||
+                title.length > 120 ||
+                title.runes.any((character) => character < 32))) {
+          return null;
+        }
         return SynadexBridgeRequest(
           action: SynadexBridgeAction.createNote,
           state: state,
