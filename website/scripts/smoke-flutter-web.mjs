@@ -27,12 +27,28 @@ try {
 
   await page.waitForURL((url) => url.pathname === "/snotee-web/index.html", { timeout: 15000 });
 
-  // Flutter CanvasKit paints the guide into its canvas, so its text is not
-  // guaranteed to exist as DOM text for Playwright locators. The screenshot
-  // from the previous run confirmed the guide is visible and Skip guide sits
-  // at the top-right of the 1440px smoke viewport.
-  await page.waitForSelector("flt-glass-pane", { timeout: 60000 });
-  await page.mouse.click(1385, 28);
+  // The Flutter renderer can keep flt-glass-pane hidden while a canvas
+  // is already visible. Wait for the rendered canvas, not an internal wrapper.
+  await page.waitForFunction(
+    () => Array.from(document.querySelectorAll("canvas")).some((canvas) => {
+      const rect = canvas.getBoundingClientRect();
+      const style = window.getComputedStyle(canvas);
+      return canvas.width > 0 &&
+        canvas.height > 0 &&
+        rect.width > 100 &&
+        rect.height > 100 &&
+        style.visibility !== "hidden" &&
+        style.display !== "none" &&
+        Number(style.opacity) > 0;
+    }),
+    null,
+    { timeout: 60000 },
+  );
+
+  // The welcome guide is painted in Flutter's canvas; Skip guide is at the
+  // right edge of the fixed 1440px smoke-test viewport.
+  const viewport = page.viewportSize();
+  await page.mouse.click(viewport.width - 54, 28);
 
   // Dismissing onboarding opens the local notebook database. Its worker and
   // WASM requests prove the app has progressed beyond the welcome guide.
