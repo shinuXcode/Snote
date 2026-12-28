@@ -13,6 +13,8 @@ import '../../data/cloud/webdav_settings_store.dart';
 import '../../data/local/folder_repository.dart';
 import '../../data/local/file_document_repository.dart';
 import '../../data/local/note_repository.dart';
+import '../../integrations/synadex/synadex_bridge_request.dart';
+import '../../integrations/synadex/synadex_bridge_service.dart';
 import '../../data/local/notebook_transfer_service.dart';
 import '../../data/local/shared_media_path_reader.dart';
 import '../../ui/snote_logo.dart';
@@ -80,12 +82,15 @@ class _NotesHomePageState extends State<NotesHomePage> with WidgetsBindingObserv
   String? _noteClipboardMode;
   StreamSubscription<List<SharedMediaFile>>? _sharingSubscription;
   bool _handlingIncomingShare = false;
+  final _synadexBridge = SnoteeBridgeService.instance;
+  bool _handlingSynadexBridgeRequests = false;
   String? _lastIncomingSharePath;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _synadexBridge.addListener(_onSynadexBridgeRequestsChanged);
     _folderSort = SnoteSettings.instance.getString('folderSort');
     _gridView = SnoteSettings.instance.getBool('notebookGridView');
     _sidebarCollapsed =
@@ -390,6 +395,9 @@ class _NotesHomePageState extends State<NotesHomePage> with WidgetsBindingObserv
           if (mounted) unawaited(_showWelcomeGuideIfNeeded());
         });
       }
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(_drainSynadexBridgeRequests());
+      });
     } catch (error, stackTrace) {
       debugPrint('Snotee notebook load failed: $error\\n$stackTrace');
       if (!mounted || generation != _loadGeneration) return;
@@ -408,6 +416,9 @@ class _NotesHomePageState extends State<NotesHomePage> with WidgetsBindingObserv
           ),
         ),
       );
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(_drainSynadexBridgeRequests());
+      });
     }
   }
 
@@ -552,6 +563,164 @@ class _NotesHomePageState extends State<NotesHomePage> with WidgetsBindingObserv
     if (name == null || name.trim().isEmpty) return;
     await _folders.create(name: name.trim(), parentId: _folderId);
     await _load();
+  }
+
+
+  void _onSynadexBridgeRequestsChanged() {
+    unawaited(_drainSynadexBridgeRequests());
+  }
+
+  Future<void> _drainSynadexBridgeRequests() async {
+    if (!mounted || _loading || _handlingSynadexBridgeRequests) return;
+    _handlingSynadexBridgeRequests = true;
+    try {
+      while (mounted && !_loading) {
+        final request = _synadexBridge.takePendingRequest();
+        if (request == null) break;
+        await _handleSynadexBridgeRequest(request);
+      }
+    } finally {
+      _handlingSynadexBridgeRequests = false;
+      if (mounted && !_loading && _synadexBridge.hasPendingRequests) {
+        unawaited(_drainSynadexBridgeRequests());
+      }
+    }
+  }
+
+  Future<bool> _confirmSynadexRequest({
+    required String title,
+    required String message,
+  }) async {
+    if (!mounted) return false;
+    return await showDialog<bool>(
+          context: context,
+          barrierDismissible: false,
+          builder: (dialogContext) => AlertDialog(
+            title: Text(title),
+            content: Text(message),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: const Text('Deny'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: const Text('Allow'),
+              ),
+            ],
+          ),
+        ) ??
+        false;
+  }
+
+  Future<void> _replyToSynadex(
+    SynadexBridgeRequest request, {
+    required String status,
+    String? noteId,
+    String? reason,
+  }) async {
+    final sent = await _synadexBridge.respond(
+      request,
+      status: status,
+      noteId: noteId,
+      reason: reason,
+    );
+    if (!sent && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Could not return to Synadex. Reopen Synadex to continue.'),
+        ),
+      );
+    }
+  }
+
+  Future<void> _handleSynadexBridgeRequest(
+    SynadexBridgeRequest request,
+  ) async {
+    try {
+      final connected = await _synadexBridge.isSynadexConnected();
+      if (request.action == SynadexBridgeAction.connect) {
+        if (connected) {
+          await _replyToSynadex(request, status: 'connected');
+          return;
+        }
+        final accepted = await _confirmSynadexRequest(
+          title: 'Connect Synadex?',
+          message:
+              'An app identifying itself as Synadex wants to connect to Snotee. This does not give it access to your notes. You will be asked before every note action.',
+        );
+        if (accepted) {
+          await _synadexBridge.setSynadexConnected(true);
+          await _replyToSynadex(request, status: 'connected');
+        } else {
+          await _replyToSynadex(request, status: 'denied');
+        }
+        return;
+      }
+
+      if (!connected) {
+        await _replyToSynadex(
+          request,
+          status: 'not-connected',
+          reason: 'Connect Synadex from Snotee first.',
+        );
+        return;
+      }
+
+      if (request.action == SynadexBridgeAction.createNote) {
+        final title = request.title ?? 'From Synadex';
+        final accepted = await _confirmSynadexRequest(
+          title: 'Create a Snotee note?',
+          message: 'Synadex is asking Snotee to create a new note titled “${title}”.',
+        );
+        if (!accepted) {
+          await _replyToSynadex(request, status: 'denied');
+          return;
+        }
+        final created = await _notes.create(title: title);
+        final note = await _notes.get(created.id);
+        if (note == null) {
+          await _replyToSynadex(
+            request,
+            status: 'error',
+            reason: 'Snotee could not verify the new note.',
+          );
+          return;
+        }
+        await _replyToSynadex(request, status: 'created', noteId: note.id);
+        await _openNote(note);
+        return;
+      }
+
+      if (request.action == SynadexBridgeAction.openNote) {
+        final note = await _notes.get(request.noteId!);
+        if (note == null || note.deletedAt != null) {
+          await _replyToSynadex(
+            request,
+            status: 'not-found',
+            reason: 'The requested note is not available.',
+          );
+          return;
+        }
+        final accepted = await _confirmSynadexRequest(
+          title: 'Open a Snotee note?',
+          message: 'Synadex is asking Snotee to open “${note.title}”.',
+        );
+        if (!accepted) {
+          await _replyToSynadex(request, status: 'denied');
+          return;
+        }
+        await _replyToSynadex(request, status: 'opened', noteId: note.id);
+        await _openNote(note);
+      }
+    } catch (error, stackTrace) {
+      debugPrint('[Snotee][Bridge] request failed: $error\n$stackTrace');
+      await _replyToSynadex(
+        request,
+        status: 'error',
+        reason: 'Snotee could not complete the requested action.',
+      );
+    }
   }
 
   Future<void> _createNote() async {
@@ -1934,6 +2103,7 @@ class _NotesHomePageState extends State<NotesHomePage> with WidgetsBindingObserv
 
   @override
   void dispose() {
+    _synadexBridge.removeListener(_onSynadexBridgeRequestsChanged);
     WidgetsBinding.instance.removeObserver(this);
     _searchDebounce?.cancel();
     _search.removeListener(_onSearchChanged);

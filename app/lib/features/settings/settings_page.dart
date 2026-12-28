@@ -7,6 +7,7 @@ import '../../core/config/app_version.dart';
 import '../../core/settings/app_settings.dart';
 import '../../data/local/notebook_transfer_service.dart';
 import '../../data/local/note_repository.dart';
+import '../../integrations/synadex/synadex_bridge_settings_tile.dart';
 import '../updates/update_center_page.dart';
 import '../onboarding/welcome_guide_page.dart';
 import '../share/qr_import_page.dart';
@@ -273,6 +274,7 @@ class _SettingsPageState extends State<SettingsPage> {
             ),
           ),
         ),
+      if (!_noteOnly) _group('Integrations', const [SynadexBridgeSettingsTile()]),
       if (!_noteOnly) _group('Display', [
         _themeModeSelector(),
         _themeStyleSelector(),

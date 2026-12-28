@@ -1,0 +1,104 @@
+import 'dart:async';
+import 'dart:collection';
+
+import 'package:app_links/app_links.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../../core/config/app_version.dart';
+import 'synadex_bridge_request.dart';
+
+class SnoteeBridgeService extends ChangeNotifier {
+  SnoteeBridgeService._();
+
+  static final SnoteeBridgeService instance = SnoteeBridgeService._();
+  static const String _connectionKey = 'integration.synadex.bridge.v1.connected';
+
+  final FlutterSecureStorage _secureStorage = const FlutterSecureStorage();
+  final Queue<SynadexBridgeRequest> _pending = Queue<SynadexBridgeRequest>();
+  StreamSubscription<Uri>? _subscription;
+  bool _initialized = false;
+
+  bool get hasPendingRequests => _pending.isNotEmpty;
+
+  Future<void> initialize() async {
+    if (_initialized || kIsWeb) return;
+    _initialized = true;
+    try {
+      // AppLinks exposes both the cold-start URI and links received while running.
+      _subscription = AppLinks().uriLinkStream.listen(
+        _acceptUri,
+        onError: (Object error, StackTrace stackTrace) {
+          debugPrint('[Snotee][Bridge] incoming link stream failed: $error');
+        },
+      );
+    } catch (error, stackTrace) {
+      debugPrint('[Snotee][Bridge] could not start link listener: $error\n$stackTrace');
+    }
+  }
+
+  void _acceptUri(Uri uri) {
+    final request = SynadexBridgeRequest.tryParse(uri);
+    if (request == null) {
+      debugPrint('[Snotee][Bridge] ignored an unsupported or malformed link.');
+      return;
+    }
+    _pending.addLast(request);
+    notifyListeners();
+  }
+
+  SynadexBridgeRequest? takePendingRequest() =>
+      _pending.isEmpty ? null : _pending.removeFirst();
+
+  Future<bool> isSynadexConnected() async {
+    try {
+      return await _secureStorage.read(key: _connectionKey) == '1';
+    } catch (error) {
+      debugPrint('[Snotee][Bridge] could not read connection state: $error');
+      return false;
+    }
+  }
+
+  Future<void> setSynadexConnected(bool connected) async {
+    if (connected) {
+      await _secureStorage.write(key: _connectionKey, value: '1');
+    } else {
+      await _secureStorage.delete(key: _connectionKey);
+    }
+    notifyListeners();
+  }
+
+  Future<bool> respond(
+    SynadexBridgeRequest request, {
+    required String status,
+    String? noteId,
+    String? reason,
+  }) async {
+    final response = <String, String>{
+      'client': 'snotee',
+      'action': switch (request.action) {
+        SynadexBridgeAction.connect => 'connect',
+        SynadexBridgeAction.createNote => 'create-note',
+        SynadexBridgeAction.openNote => 'open-note',
+      },
+      'status': status,
+      'state': request.state,
+      'bridgeVersion': '1',
+      'snoteeVersion': snoteVersionLabel,
+    };
+    if (noteId != null) response['noteId'] = noteId;
+    if (reason != null) response['reason'] = reason;
+
+    try {
+      final callback = request.callback.replace(queryParameters: response);
+      return await launchUrl(
+        callback,
+        mode: LaunchMode.externalApplication,
+      );
+    } catch (error) {
+      debugPrint('[Snotee][Bridge] could not return to Synadex: $error');
+      return false;
+    }
+  }
+}
