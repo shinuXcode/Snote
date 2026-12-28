@@ -299,8 +299,10 @@ jobs:
         if: matrix.target == 'linux'
         run: |
           cp app/tool/install-snotee-linux-url-handler.sh app/build/linux/x64/release/bundle/
+          cp app/tool/uninstall-snotee-linux-url-handler.sh app/build/linux/x64/release/bundle/
           cp app/tool/snotee-url-handler.sh app/build/linux/x64/release/bundle/
           chmod +x app/build/linux/x64/release/bundle/install-snotee-linux-url-handler.sh
+          chmod +x app/build/linux/x64/release/bundle/uninstall-snotee-linux-url-handler.sh
           chmod +x app/build/linux/x64/release/bundle/snotee-url-handler.sh
 
       - name: Package Linux
