@@ -3,6 +3,8 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb, TargetPlatform;
 import 'package:receive_sharing_intent/receive_sharing_intent.dart';
+import 'package:cross_file/cross_file.dart';
+import 'package:share_plus/share_plus.dart';
 
 import 'package:flutter/material.dart';
 
@@ -15,6 +17,7 @@ import '../../data/local/file_document_repository.dart';
 import '../../data/local/note_repository.dart';
 import '../../integrations/synadex/synadex_bridge_request.dart';
 import '../../integrations/synadex/synadex_bridge_service.dart';
+import '../../integrations/synadex/synadex_bridge_data_service.dart';
 import '../../data/local/notebook_transfer_service.dart';
 import '../../data/local/shared_media_path_reader.dart';
 import '../../ui/snote_logo.dart';
@@ -83,6 +86,7 @@ class _NotesHomePageState extends State<NotesHomePage> with WidgetsBindingObserv
   StreamSubscription<List<SharedMediaFile>>? _sharingSubscription;
   bool _handlingIncomingShare = false;
   final _synadexBridge = SnoteeBridgeService.instance;
+  final _synadexData = SnoteeBridgeDataService();
   bool _handlingSynadexBridgeRequests = false;
   String? _lastIncomingSharePath;
 
@@ -193,11 +197,19 @@ class _NotesHomePageState extends State<NotesHomePage> with WidgetsBindingObserv
     return item.path.toLowerCase().split('?').first.endsWith('.pdf');
   }
 
+  bool _isIncomingSnotePackage(SharedMediaFile item) {
+    final mime = (item.mimeType ?? '').toLowerCase();
+    final path = item.path.toLowerCase().split('?').first;
+    return mime == 'application/vnd.snotee.notebook' || path.endsWith('.snote');
+  }
+
   Future<void> _handleIncomingSharedMedia(List<SharedMediaFile> items) async {
     if (!mounted || _handlingIncomingShare || items.isEmpty) return;
     SharedMediaFile? supported;
     for (final item in items) {
-      if (_isIncomingPdf(item) || _isIncomingImage(item)) {
+      if (_isIncomingPdf(item) ||
+          _isIncomingImage(item) ||
+          _isIncomingSnotePackage(item)) {
         supported = item;
         break;
       }
@@ -206,7 +218,9 @@ class _NotesHomePageState extends State<NotesHomePage> with WidgetsBindingObserv
       try { await ReceiveSharingIntent.instance.reset(); } catch (_) {}
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Snotee supports shared PDF files and images.')),
+          const SnackBar(
+            content: Text('Snotee supports shared PDF files, images and encrypted .snote packages.'),
+          ),
         );
       }
       return;
@@ -235,6 +249,27 @@ class _NotesHomePageState extends State<NotesHomePage> with WidgetsBindingObserv
       }
       try { await ReceiveSharingIntent.instance.reset(); } catch (_) {}
       if (!mounted) return;
+
+      if (_isIncomingSnotePackage(supported)) {
+        final accepted = await _confirmSynadexRequest(
+          title: 'Import encrypted Snotee package?',
+          message: 'Import "' + filename + '" as copies? The source file will not be moved or deleted.',
+        );
+        if (!accepted) return;
+        final password = await _askSynadexTransferPassword();
+        if (password == null) return;
+        final imported = await _transfer.importEncryptedArchiveBytes(
+          bytes,
+          password: password,
+        );
+        await _load();
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Imported ' + imported.toString() + ' note(s) from the encrypted package.')),
+          );
+        }
+        return;
+      }
 
       if (_isIncomingPdf(supported)) {
         if (bytes.length < 5 ||
@@ -280,6 +315,7 @@ class _NotesHomePageState extends State<NotesHomePage> with WidgetsBindingObserv
       _handlingIncomingShare = false;
     }
   }
+
   void _onSearchChanged() {
     if (!mounted) return;
     _homeNoteRenderLimit = 60;
@@ -631,12 +667,14 @@ class _NotesHomePageState extends State<NotesHomePage> with WidgetsBindingObserv
     required String status,
     String? noteId,
     String? reason,
+    Map<String, Object?>? payload,
   }) async {
     final sent = await _synadexBridge.respond(
       request,
       status: status,
       noteId: noteId,
       reason: reason,
+      payload: payload,
     );
     if (!sent && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -647,12 +685,53 @@ class _NotesHomePageState extends State<NotesHomePage> with WidgetsBindingObserv
     }
   }
 
+  Future<String?> _askSynadexTransferPassword() async {
+    final controller = TextEditingController();
+    final password = await showDialog<String>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Package password'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          obscureText: true,
+          autocorrect: false,
+          enableSuggestions: false,
+          decoration: const InputDecoration(
+            labelText: 'Password',
+            helperText: 'Use at least 8 characters. Never send this password in a link.',
+          ),
+          onSubmitted: (value) {
+            if (value.length >= 8) Navigator.pop(dialogContext, value);
+          },
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () {
+              if (controller.text.length >= 8) {
+                Navigator.pop(dialogContext, controller.text);
+              }
+            },
+            child: const Text('Continue'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    return password;
+  }
+
   Future<void> _handleSynadexBridgeRequest(
     SynadexBridgeRequest request,
   ) async {
     try {
-      final connected = await _synadexBridge.isSynadexConnected();
       if (request.action == SynadexBridgeAction.connect) {
+        final connected = await _synadexBridge.isSynadexConnected();
         if (connected) {
           await _replyToSynadex(request, status: 'connected');
           return;
@@ -660,7 +739,7 @@ class _NotesHomePageState extends State<NotesHomePage> with WidgetsBindingObserv
         final accepted = await _confirmSynadexRequest(
           title: 'Connect Synadex?',
           message:
-              'An app identifying itself as Synadex wants to connect to Snotee. This does not give it access to your notes. You will be asked before every note action.',
+              'An app identifying itself as Synadex wants to connect. This does not grant automatic note access; Snotee asks before every data or note action.',
         );
         if (accepted) {
           await _synadexBridge.setSynadexConnected(true);
@@ -671,11 +750,95 @@ class _NotesHomePageState extends State<NotesHomePage> with WidgetsBindingObserv
         return;
       }
 
+      if (request.action == SynadexBridgeAction.capabilities) {
+        await _replyToSynadex(
+          request,
+          status: 'ok',
+          payload: <String, Object?>{
+            'bridgeVersion': 1,
+            'actions': <String>[
+              'list-notes',
+              'search-notes',
+              'get-note',
+              'create-note',
+              'open-note',
+              'export-note',
+              'import-package',
+            ],
+            'metadataSearchScope': 'title',
+            'contentTransfer': 'encrypted-snote-package',
+            'maxListPageSize': 5,
+            'requiresUserApproval': true,
+            'webCustomScheme': false,
+          },
+        );
+        return;
+      }
+
+      final connected = await _synadexBridge.isSynadexConnected();
       if (!connected) {
         await _replyToSynadex(
           request,
           status: 'not-connected',
-          reason: 'Connect Synadex from Snotee first.',
+          reason: 'Connect Synadex from Snotee Settings → Integrations first.',
+        );
+        return;
+      }
+
+      if (request.action == SynadexBridgeAction.listNotes ||
+          request.action == SynadexBridgeAction.searchNotes) {
+        final isSearch = request.action == SynadexBridgeAction.searchNotes;
+        final message = isSearch
+            ? 'Synadex wants to see up to ' +
+                request.limit.toString() +
+                ' note titles matching "' +
+                request.query! +
+                '". Only note metadata will be returned; note content is not included.'
+            : 'Synadex wants to see up to ' +
+                request.limit.toString() +
+                ' recent note titles. Only note metadata will be returned; note content is not included.';
+        final accepted = await _confirmSynadexRequest(
+          title: isSearch ? 'Share matching note details?' : 'Share note list?',
+          message: message,
+        );
+        if (!accepted) {
+          await _replyToSynadex(request, status: 'denied');
+          return;
+        }
+        final payload = await _synadexData.listNotes(
+          query: request.query,
+          limit: request.limit,
+          offset: request.offset,
+        );
+        await _replyToSynadex(request, status: 'ok', payload: payload);
+        return;
+      }
+
+      if (request.action == SynadexBridgeAction.getNote) {
+        final summary = await _synadexData.getNoteSummary(request.noteId!);
+        if (summary == null) {
+          await _replyToSynadex(
+            request,
+            status: 'not-found',
+            reason: 'The requested note is not available.',
+          );
+          return;
+        }
+        final accepted = await _confirmSynadexRequest(
+          title: 'Share note details?',
+          message: 'Synadex wants the title, timestamps, page count and attachment names for "' +
+              summary['title'].toString() +
+              '". The note body, handwriting and file contents will not be sent.',
+        );
+        if (!accepted) {
+          await _replyToSynadex(request, status: 'denied');
+          return;
+        }
+        await _replyToSynadex(
+          request,
+          status: 'ok',
+          noteId: request.noteId,
+          payload: <String, Object?>{'note': summary},
         );
         return;
       }
@@ -684,7 +847,7 @@ class _NotesHomePageState extends State<NotesHomePage> with WidgetsBindingObserv
         final title = request.title ?? 'From Synadex';
         final accepted = await _confirmSynadexRequest(
           title: 'Create a Snotee note?',
-          message: 'Synadex is asking Snotee to create a new note titled “${title}”.',
+          message: 'Synadex is asking Snotee to create a new note titled "' + title + '".',
         );
         if (!accepted) {
           await _replyToSynadex(request, status: 'denied');
@@ -717,7 +880,7 @@ class _NotesHomePageState extends State<NotesHomePage> with WidgetsBindingObserv
         }
         final accepted = await _confirmSynadexRequest(
           title: 'Open a Snotee note?',
-          message: 'Synadex is asking Snotee to open “${note.title}”.',
+          message: 'Synadex is asking Snotee to open "' + note.title + '".',
         );
         if (!accepted) {
           await _replyToSynadex(request, status: 'denied');
@@ -725,6 +888,106 @@ class _NotesHomePageState extends State<NotesHomePage> with WidgetsBindingObserv
         }
         await _replyToSynadex(request, status: 'opened', noteId: note.id);
         await _openNoteFromSynadex(note);
+        return;
+      }
+
+      if (request.action == SynadexBridgeAction.exportNote) {
+        final summary = await _synadexData.getNoteSummary(request.noteId!);
+        if (summary == null) {
+          await _replyToSynadex(
+            request,
+            status: 'not-found',
+            reason: 'The requested note is not available.',
+          );
+          return;
+        }
+        final accepted = await _confirmSynadexRequest(
+          title: 'Export note to Synadex?',
+          message: 'Snotee will create an encrypted package containing "' +
+              summary['title'].toString() +
+              '", its pages and attachments, then open the system share sheet. Choose Synadex there. You must give Synadex the package password separately.',
+        );
+        if (!accepted) {
+          await _replyToSynadex(request, status: 'denied');
+          return;
+        }
+        final estimatedBytes =
+            await _synadexData.estimateNoteExportBytes(request.noteId!);
+        if (estimatedBytes > 64 * 1024 * 1024) {
+          await _replyToSynadex(
+            request,
+            status: 'too-large',
+            reason: 'This note is too large for the in-memory app share bridge. Export it to a file from Snotee instead.',
+          );
+          return;
+        }
+        final password = await _askSynadexTransferPassword();
+        if (password == null) {
+          await _replyToSynadex(request, status: 'cancelled');
+          return;
+        }
+        final bytes = await _synadexData.exportEncryptedNote(
+          noteId: request.noteId!,
+          password: password,
+        );
+        if (bytes.length > 64 * 1024 * 1024) {
+          await _replyToSynadex(
+            request,
+            status: 'too-large',
+            reason: 'The encrypted package exceeds the app-share size limit.',
+          );
+          return;
+        }
+        final fileName = 'snotee-note-' + request.noteId! + '.snote';
+        await SharePlus.instance.share(
+          ShareParams(
+            text: 'Encrypted Snotee note package. Enter the same password in the receiving app.',
+            files: <XFile>[
+              XFile.fromData(
+                bytes,
+                name: fileName,
+                mimeType: 'application/vnd.snotee.notebook',
+              ),
+            ],
+          ),
+        );
+        await _replyToSynadex(
+          request,
+          status: 'share-sheet-closed',
+          noteId: request.noteId,
+          payload: <String, Object?>{
+            'fileName': fileName,
+            'mimeType': 'application/vnd.snotee.notebook',
+            'format': 'snote-encrypted-archive-v1',
+            'noteId': request.noteId,
+            'targetImportConfirmed': false,
+          },
+        );
+        return;
+      }
+
+      if (request.action == SynadexBridgeAction.importPackage) {
+        final accepted = await _confirmSynadexRequest(
+          title: 'Import encrypted package?',
+          message:
+              'Snotee will let you choose a .snote package and add its notes as copies. Existing notes will not be overwritten.',
+        );
+        if (!accepted) {
+          await _replyToSynadex(request, status: 'denied');
+          return;
+        }
+        final password = await _askSynadexTransferPassword();
+        if (password == null) {
+          await _replyToSynadex(request, status: 'cancelled');
+          return;
+        }
+        final imported = await _transfer.importEncryptedPicked(password: password);
+        await _load();
+        await _replyToSynadex(
+          request,
+          status: imported > 0 ? 'imported' : 'cancelled',
+          payload: <String, Object?>{'importedNotes': imported},
+        );
       }
     } catch (error, stackTrace) {
       debugPrint('[Snotee][Bridge] request failed: $error\n$stackTrace');
