@@ -30,7 +30,7 @@ class SnoteeBridgeService extends ChangeNotifier {
       _subscription = AppLinks().uriLinkStream.listen(
         _acceptUri,
         onError: (Object error, StackTrace stackTrace) {
-          debugPrint('[Snotee][Bridge] incoming link stream failed: $error');
+          debugPrint('[Snotee][Bridge] incoming link stream failed: $error\\n$stackTrace');
         },
       );
     } catch (error, stackTrace) {
