@@ -73,7 +73,11 @@ void main() {
           'callback': callback,
         },
       );
+      final duplicateState = Uri.parse(
+        '${request('connect')}&state=another-state-12345',
+      );
       expect(SynadexBridgeRequest.tryParse(badState), isNull);
+      expect(SynadexBridgeRequest.tryParse(duplicateState), isNull);
       expect(SynadexBridgeRequest.tryParse(request('delete-all')), isNull);
       expect(
         SynadexBridgeRequest.tryParse(
@@ -90,7 +94,7 @@ void main() {
       );
       expect(
         SynadexBridgeRequest.tryParse(
-          request('create-note', {'title': 'x' * 121}),
+          request('create-note', {'title': List.filled(121, 'x').join()}),
         ),
         isNull,
       );
