@@ -54,7 +54,7 @@ def configure_linux(path: Path) -> None:
         )
 
     activate_pattern = re.compile(
-        r"(static void my_application_activate\\(GApplication\\* application\\)\\s*\\{)"
+        r"(static void my_application_activate\(GApplication\* application\)\s*\{)"
     )
     if "// Snotee bridge: focus the existing window for incoming URLs." not in source:
         match = activate_pattern.search(source)
@@ -71,7 +71,7 @@ def configure_linux(path: Path) -> None:
         source = source[: match.end()] + activation + source[match.end() :]
 
     local_pattern = re.compile(
-        r"(static gboolean my_application_local_command_line\\([^)]*\\)\\s*\\{)(.*?)(\\n\\})",
+        r"(static gboolean my_application_local_command_line\([^)]*\)\s*\{)(.*?)(\n\})",
         re.DOTALL,
     )
     match = local_pattern.search(source)
@@ -84,6 +84,38 @@ def configure_linux(path: Path) -> None:
         body = body.rsplit("return TRUE;", 1)[0] + "return FALSE;" + body.rsplit("return TRUE;", 1)[1]
         source = source[: match.start(2)] + body + source[match.end(2) :]
 
+    path.write_text(source)
+    print(f"Configured single-instance URL forwarding in {path}")
+
+def configure_windows(path: Path) -> None:
+    if not path.is_file():
+        raise SystemExit(f"Expected generated Windows runner not found: {path}")
+    source = path.read_text()
+    include = '#include "app_links/app_links_plugin_c_api.h"'
+    if include not in source:
+        source = include + "\n" + source
+
+    if "SendAppLinkToInstance()" not in source:
+        entry = re.compile(
+            r"(int APIENTRY wWinMain\([^)]*\)\s*\{)",
+            re.DOTALL,
+        )
+        match = entry.search(source)
+        if not match:
+            raise SystemExit("Could not find wWinMain in the generated Windows runner.")
+        source = (
+            source[: match.end()]
+            + "\n  // Snotee bridge: forward an incoming URL to the running instance.\n"
+            + "  if (SendAppLinkToInstance()) {\n"
+            + "    return EXIT_SUCCESS;\n"
+            + "  }\n"
+            + source[match.end() :]
+        )
+    if "EXIT_SUCCESS" in source and "#include <cstdlib>" not in source:
+        source = "#include <cstdlib>\n" + source
+
+    path.write_text(source)
+    print(f"Configured app_links URL forwarding in {path}")
     path.write_text(source)
     print(f"Configured single-instance URL forwarding in {path}")
 
