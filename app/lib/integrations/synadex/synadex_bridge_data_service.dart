@@ -20,14 +20,19 @@ class SnoteeBridgeDataService {
     required int limit,
     required int offset,
   }) async {
-    final items = query == null
-        ? await _notes.listAllVisible(limit: limit, offset: offset)
-        : await _notes.searchVisible(query, limit: limit, offset: offset);
+    if (limit < 1 || limit > 5 || offset < 0) {
+      throw ArgumentError('Bridge note pages must use a limit from 1 to 5 and a non-negative offset.');
+    }
+    // Fetch one extra row so hasMore is exact when the final page is full.
+    final fetched = query == null
+        ? await _notes.listAllVisible(limit: limit + 1, offset: offset)
+        : await _notes.searchVisible(query, limit: limit + 1, offset: offset);
+    final items = fetched.take(limit).toList(growable: false);
     return <String, Object?>{
       'items': items.map(_notePreview).toList(growable: false),
       'limit': limit,
       'offset': offset,
-      'hasMore': items.length == limit,
+      'hasMore': fetched.length > limit,
       'nextOffset': offset + items.length,
       'searchScope': 'title',
     };
