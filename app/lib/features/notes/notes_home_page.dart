@@ -955,7 +955,8 @@ class _NotesHomePageState extends State<NotesHomePage> with WidgetsBindingObserv
           }
           handoffStatus = 'file-saved';
         } else {
-          final box = context.findRenderObject() as RenderBox?;
+          final renderObject = context.findRenderObject();
+          final box = renderObject is RenderBox ? renderObject : null;
           await SharePlus.instance.share(
             ShareParams(
               text: 'Encrypted Snotee note package. Enter the same password in the receiving app.',
