@@ -80,7 +80,7 @@ void main() {
     test('searches titles only and reports its search scope', () async {
       final notes = _FakeNotes([
         _note(1),
-        _note(2).copyWith(),
+        _note(2),
       ]);
       final bridge = SnoteeBridgeDataService(notes: notes);
       final result = await bridge.listNotes(
