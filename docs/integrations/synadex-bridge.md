@@ -1,149 +1,191 @@
 # Snotee ↔ Synadex Bridge v1
 
-## Purpose
+## Purpose and boundary
 
-This document is the integration contract for connecting Synadex to an installed Snotee app. It is a local app-to-app control bridge, not a cloud API and not direct access to Snotee's SQLite database.
+The bridge is a local, versioned app-to-app integration. It does not use a Snotee account, hosted backend, or direct access to Snotee's private SQLite database.
 
-Snotee stores notes in app-private SQLite and local files. Another app cannot safely assume those paths or open the database. The bridge therefore accepts small, versioned commands through the operating system's URL dispatcher.
+Native Snotee receives snotee://bridge/v1/... requests and returns a small callback to synadex://bridge/v1/result. For bulk note content, it uses Snotee's encrypted .snote notebook-transfer format and the operating system's file-sharing/picker flow. Note text, PDF bytes, attachments and handwriting are never placed in callback URLs.
 
-## Implemented in Snotee
+The app_links plugin supports custom-scheme reception on Android, iOS, Windows, macOS and Linux. Custom schemes are not supported on Web/PWA. It must be initialized early to capture cold-start links. See https://pub.dev/packages/app_links.
 
-- Receive `snotee://bridge/v1/...` requests on supported native targets.
-- Ask the user to approve the first Synadex connection.
-- Store/revoke that connection choice using platform secure storage.
-- Require a fresh user confirmation for every note action.
-- Support creating a local note and opening a known note ID.
-- Return a small result to Synadex through `synadex://bridge/v1/result`.
-- Reject unknown actions, unknown clients, malformed state values, duplicate query keys, unsafe callbacks, and extra parameters.
+## Supported actions
 
-A connection does not grant read access to notes. This version does not export note bodies, attachments, PDF data, ink strokes, or BYOC credentials.
+| Action | Purpose | User approval |
+|---|---|---|
+| connect | Save the user's decision to allow Synadex hand-offs | First connection |
+| capabilities | Return supported API actions and limits | No private data; no prompt |
+| list-notes | Return a page of note metadata | Every request |
+| search-notes | Search note titles and return matching metadata | Every request |
+| get-note | Return note metadata and attachment descriptors | Every request |
+| create-note | Create a blank note and return its stable ID | Every request |
+| open-note | Open a known note ID | Every request |
+| export-note | Create an encrypted one-note .snote package and open the OS share sheet | Every request + package password |
+| import-package | Ask the user to select an encrypted .snote file and import it as copies | Every request + package password |
 
-## Request format
+No command can delete a note, change note contents, search note bodies, read raw note content, access arbitrary paths, run SQL, or access BYOC tokens. Note edits remain inside Snotee.
 
-Scheme and authority are fixed:
+## Request envelope
 
-```text
+All requests use:
+
+~~~text
 snotee://bridge/v1/<action>?client=synadex&state=<nonce>&callback=synadex%3A%2F%2Fbridge%2Fv1%2Fresult
-```
+~~~
 
-- `client` must be `synadex`.
-- `state` must be 16–128 URL-safe ASCII characters. Generate a fresh random value for each request.
-- `callback` must be exactly `synadex://bridge/v1/result`.
-- Parameters are URI-encoded. Duplicate or unknown parameters are rejected.
+Required values:
+
+- client=synadex
+- state: fresh cryptographically random URL-safe value, 16–128 characters.
+- callback: exactly synadex://bridge/v1/result.
+- Parameters are URI encoded. Repeated or unknown parameters are rejected.
+- Maximum incoming URI length: 4096 characters.
 
 ### Connect
 
-```text
+~~~text
 snotee://bridge/v1/connect?client=synadex&state=0123456789abcdef&callback=synadex%3A%2F%2Fbridge%2Fv1%2Fresult
-```
+~~~
 
-Snotee asks the user once to approve the connection. The approval is stored locally and can be revoked in Snotee Settings → Integrations. The dialog explicitly says the caller only identifies itself as Synadex; the URL scheme is not cryptographic app identity.
+### Capabilities
 
-### Create a note
+~~~text
+snotee://bridge/v1/capabilities?client=synadex&state=0123456789abcdef&callback=synadex%3A%2F%2Fbridge%2Fv1%2Fresult
+~~~
 
-Use `/v1/create-note`; optional `title` is limited to 120 characters.
+The capabilities response returns the bridge version, supported actions, title-only search scope, maximum list page size, and the encrypted package transfer mechanism.
 
-```text
+### List up to five notes
+
+~~~text
+snotee://bridge/v1/list-notes?client=synadex&state=0123456789abcdef&callback=synadex%3A%2F%2Fbridge%2Fv1%2Fresult&limit=5&offset=0
+~~~
+
+### Search titles only
+
+~~~text
+snotee://bridge/v1/search-notes?client=synadex&state=0123456789abcdef&callback=synadex%3A%2F%2Fbridge%2Fv1%2Fresult&query=Physics&limit=5&offset=0
+~~~
+
+Search scope is note title only. It does not search note bodies or OCR text.
+
+### Get details
+
+~~~text
+snotee://bridge/v1/get-note?client=synadex&state=0123456789abcdef&callback=synadex%3A%2F%2Fbridge%2Fv1%2Fresult&noteId=<URL-encoded-note-id>
+~~~
+
+This returns title, note type, timestamps, version, favorite state, folder ID, page count, content byte count and up to five attachment descriptors. It does not return note content or local file paths.
+
+### Create a blank note
+
+~~~text
 snotee://bridge/v1/create-note?client=synadex&state=0123456789abcdef&callback=synadex%3A%2F%2Fbridge%2Fv1%2Fresult&title=Physics%20revision
-```
-
-Snotee checks the saved connection, asks the user to approve this specific creation, creates a local note, and opens it.
+~~~
 
 ### Open an existing note
 
-Use `/v1/open-note` with the Snotee note ID previously obtained from a trusted user-approved flow.
-
-```text
+~~~text
 snotee://bridge/v1/open-note?client=synadex&state=0123456789abcdef&callback=synadex%3A%2F%2Fbridge%2Fv1%2Fresult&noteId=<URL-encoded-note-id>
-```
+~~~
 
-Snotee verifies that the note exists and is not in the trash, then asks the user before opening it.
+### Export an encrypted note package
 
-## Callback format
+~~~text
+snotee://bridge/v1/export-note?client=synadex&state=0123456789abcdef&callback=synadex%3A%2F%2Fbridge%2Fv1%2Fresult&noteId=<URL-encoded-note-id>
+~~~
 
-Snotee opens the fixed callback URI with these query parameters:
+Snotee asks for confirmation and a password, then opens the native share sheet with a .snote file. The user chooses Synadex there and supplies the same password separately inside Synadex. The bridge never places the password in a URL or callback. In-memory share hand-off is limited to an estimated 64 MiB; larger notes should use Snotee's normal encrypted file export.
 
-- `client=snotee`
-- `action=connect|create-note|open-note`
-- `status=connected|denied|not-connected|created|opened|not-found|error`
-- `state=<the exact request state>`
-- `bridgeVersion=1`
-- `snoteeVersion=3.0.0+98` (current app version; clients must not hard-code it)
-- `noteId=<id>` only for successful create/open operations
-- `reason=<short safe message>` on supported error responses
+### Import a .snote package
 
-Synadex must compare the callback `state` with the request's outstanding state and discard mismatches. State is request correlation, not caller authentication.
+~~~text
+snotee://bridge/v1/import-package?client=synadex&state=0123456789abcdef&callback=synadex%3A%2F%2Fbridge%2Fv1%2Fresult
+~~~
 
+Snotee asks for confirmation, opens its file picker, asks for the package password, and imports the package as new copies. It does not overwrite existing notes. Android can also receive the package through the system share sheet using MIME application/vnd.snotee.notebook.
 
-## Synadex app-discovery behavior
+## Callback envelope
 
-Snotee does not scan the device for other installed apps. The Synadex user starts the hand-off by choosing Connect Snotee; Synadex tries to launch the `snotee://` request and handles an unavailable-handler result with its install/manual fallback.
+Snotee launches synadex://bridge/v1/result with:
 
-Prefer attempting `launchUrl(uri, mode: LaunchMode.externalApplication)` directly from the user's button press and handle `false`/platform errors. Do not disable the connection button solely because `canLaunchUrl` returns false: that check can produce false negatives when the OS package-visibility query is not declared.
+- client=snotee
+- action: the action being completed.
+- status: connected, ok, denied, not-connected, created, opened, not-found, imported, share-sheet-closed, cancelled, too-large, payload-too-large, or error.
+- state: exact request state. Synadex must compare it with its outstanding request before accepting the result.
+- bridgeVersion=1
+- snoteeVersion: actual running version; do not hard-code.
+- noteId: present where relevant.
+- reason: short safe explanation when relevant.
+- dataEncoding=base64url-json and data=<base64url JSON> when a small metadata payload is returned.
 
-If Synadex intentionally uses `canLaunchUrl`:
-- Android: add a root-level `<queries>` intent for `ACTION_VIEW` and scheme `snotee` to Synadex's manifest.
-- iOS: add `snotee` to Synadex's `LSApplicationQueriesSchemes` array.
-- Other platforms: still handle a failed launch; do not assume installation detection is guaranteed.
+Decode data using Base64 URL decoding, then UTF-8 and JSON. Metadata responses are capped at five list items and a 3500-character encoded payload. List/search responses contain items, limit, offset, hasMore, nextOffset and searchScope. Search scope is title. get-note returns a note object with the metadata described above; the content body and file paths are deliberately omitted.
 
-This means an installed native Snotee can be opened by the operating system. A browser/PWA cannot reliably enumerate or launch an installed native app using the custom scheme.
+A share-sheet-closed callback means the OS share sheet closed. It does not prove Synadex was selected or that it imported the package.
 
-## Security boundary
+## Encrypted .snote transfer format
 
-1. Treat every incoming URI as untrusted input.
-2. Never interpret the `client=synadex` field as proof of app identity. Custom schemes can be claimed by another installed app.
-3. Snotee asks before storing the connection and before every note action.
-4. Connection state is stored locally in platform secure storage and can be revoked from Snotee Settings.
-5. The bridge does not accept delete, update, search, list-all, arbitrary file-path, SQL, or BYOC-token commands.
-6. No note body or attachment data is returned in a URI. URI size and operating-system dispatch are not a safe bulk-data transport.
-7. A later data-transfer milestone should use explicit, user-initiated export/import or a separately reviewed local file handoff with scoped temporary files and expiry.
+The full-content exchange path uses Snotee's snote-encrypted-archive-v1 JSON envelope:
 
-## Platform setup
+~~~json
+{
+  "format": "snote-encrypted-archive-v1",
+  "kdf": "pbkdf2-hmac-sha256",
+  "iterations": 180000,
+  "cipher": "aes-256-gcm",
+  "salt": "<base64 16-byte salt>",
+  "nonce": "<base64 12-byte nonce>",
+  "mac": "<base64 16-byte authentication tag>",
+  "ciphertext": "<base64 encrypted ZIP bytes>"
+}
+~~~
 
-| Platform | Snotee receiver setup |
+The key is PBKDF2-HMAC-SHA256, 180,000 iterations, with a 256-bit output. The ciphertext uses AES-256-GCM authenticated encryption. The password is requested on-device and is never sent in a URL or saved by the bridge.
+
+After decryption, the ZIP contains manifest.json, optional attachments/<id>.bin files, and optional covers/<id>.bin files. The manifest is version 4 (snote-notebook-v4) and contains folders, note metadata, contentJson, attachment descriptors and folder-cover descriptors. Editor page arrays/strokes and rich-text deltas live inside each note's contentJson. PDF, image and file attachments are carried as binary archive entries. Synadex must preserve unknown JSON fields when reading and re-writing package content.
+
+When Snotee imports a package from Synadex, it creates new note and attachment IDs. Existing notes are not overwritten; internal asset references are remapped.
+
+### System file hand-off
+
+- Snotee export uses the OS share sheet with MIME application/vnd.snotee.notebook and extension .snote.
+- Android Snotee can receive that MIME type through the system share sheet and asks the user before importing.
+- Other platforms can invoke import-package so Snotee opens its file picker. Do not assume every platform has a configured share extension.
+
+## Security model
+
+1. Incoming links are untrusted. A custom URL scheme can be claimed by another installed app.
+2. The client=synadex query parameter is not proof of caller identity.
+3. Snotee requests user approval before storing the connection and before every private metadata or note action.
+4. The package password is entered inside Snotee. Never put it in a URL, callback, log, or Synadex's persistent settings.
+5. The callback carries request state for correlation, not authentication. Another app can claim the callback scheme.
+6. Do not put note bodies, handwriting, PDF bytes, attachments, local file paths, or BYOC credentials in callback URLs.
+7. Snotee never exposes its SQLite database path or local attachment paths.
+
+Custom URL schemes alone are insufficient for cryptographic app identity. The user must verify the app in the OS chooser and approve every action.
+
+## Platform behavior
+
+| Platform | Snotee hand-off |
 |---|---|
-| Android | Manifest registers the `snotee` scheme with VIEW, DEFAULT and BROWSABLE. |
-| iOS | Generated Runner Info.plist registers `snotee`; Flutter's competing deep-link handler is disabled for the app_links receiver. |
-| macOS | Generated Runner Info.plist registers `snotee`. |
-| Linux | Generated runner is configured for single-instance command-line/open handling; users run the included URL-handler installer after extracting the release. |
-| Windows | Generated runner forwards URI activation to the running instance; users run the included per-user PowerShell protocol installer after extracting the release. |
-| Web/PWA | Custom-scheme reception is not supported by browsers. Synadex must show a manual/open-app fallback rather than claiming the PWA can reliably detect a native install. |
+| Android | snotee:// intent receiver; .snote packages can arrive by system share sheet. |
+| iOS | Custom URL receiver; use import-package to select a file unless a share extension is separately integrated. |
+| Windows | Custom URL receiver plus per-user protocol registration script from the release bundle. |
+| macOS | Custom URL receiver registered in the generated app Info.plist. |
+| Linux | Custom URL receiver plus included per-user desktop handler installer. |
+| Web/PWA | Cannot receive a native custom scheme as an installed app. Synadex must offer a browser/manual fallback. |
 
-Native receiver support depends on the generated runner and the release package's protocol registration. Debug and unsigned/test builds need platform-specific URI-dispatch testing.
-
-## Testing
-
-### Android
-
-```sh
-adb shell am start -a android.intent.action.VIEW -d 'snotee://bridge/v1/connect?client=synadex&state=0123456789abcdef&callback=synadex%3A%2F%2Fbridge%2Fv1%2Fresult'
-```
-
-### Linux
-
-After extracting the release, run `./install-snotee-linux-url-handler.sh` from the bundle directory, then:
-
-```sh
-xdg-open 'snotee://bridge/v1/connect?client=synadex&state=0123456789abcdef&callback=synadex%3A%2F%2Fbridge%2Fv1%2Fresult'
-```
-
-### Windows
-
-Run `install-snotee-windows-protocol.ps1` from the extracted release directory, then open a `snotee://...` URI from the Run dialog or a browser.
-
-### iOS simulator
-
-```sh
-xcrun simctl openurl booted 'snotee://bridge/v1/connect?client=synadex&state=0123456789abcdef&callback=synadex%3A%2F%2Fbridge%2Fv1%2Fresult'
-```
+Snotee does not scan the device for Synadex. Synadex starts the hand-off from a user action by launching the Snotee URL and must handle launch failure.
 
 ## Synadex client responsibilities
 
-- Register `synadex://bridge/v1/result` on native app targets.
-- Generate a cryptographically random state value for every request.
-- Attempt to open the Snotee URL from a user gesture. If no handler opens, present an install/manual fallback.
-- Parse the callback and compare the state before updating its local connection UI.
-- Never infer note-content access from a successful connection callback.
-- Keep an optional “Open in Snotee” action for notes created through the bridge.
+- Register the synadex://bridge/v1/result callback scheme on native targets.
+- Generate a new cryptographically random state for each request.
+- Attempt launchUrl from a user gesture; show an install/manual fallback if no native handler opens.
+- Do not gate on canLaunchUrl alone; it can return false when OS package-visibility queries are missing.
+- On Android, declare a queries VIEW intent for the snotee scheme only if using canLaunchUrl.
+- On iOS, add snotee to LSApplicationQueriesSchemes only if using canLaunchUrl.
+- Parse callback status and state; decode data only after the state matches.
+- To import a Snotee export, accept MIME application/vnd.snotee.notebook, preserve the .snote extension, prompt for the password, decrypt, and parse the archive as documented above.
+- To send a package to Snotee, launch import-package and let Snotee's file picker select it, or share it with Snotee on Android.
 
-The Synadex-side adapter is a separate implementation and has not been changed by this Snotee repository branch.
+Synadex's source repository was not modified by this Snotee-side change. This file is the implementable contract for its matching adapter.
