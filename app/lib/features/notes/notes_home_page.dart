@@ -613,6 +613,19 @@ class _NotesHomePageState extends State<NotesHomePage> with WidgetsBindingObserv
         false;
   }
 
+  Future<void> _openNoteFromSynadex(LocalNote note) async {
+    try {
+      await _openNote(note);
+    } catch (error, stackTrace) {
+      debugPrint('[Snotee][Bridge] note navigation failed: $error\\n$stackTrace');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('The note was created, but Snotee could not open its editor.')),
+        );
+      }
+    }
+  }
+
   Future<void> _replyToSynadex(
     SynadexBridgeRequest request, {
     required String status,
@@ -688,7 +701,7 @@ class _NotesHomePageState extends State<NotesHomePage> with WidgetsBindingObserv
           return;
         }
         await _replyToSynadex(request, status: 'created', noteId: note.id);
-        await _openNote(note);
+        await _openNoteFromSynadex(note);
         return;
       }
 
@@ -711,7 +724,7 @@ class _NotesHomePageState extends State<NotesHomePage> with WidgetsBindingObserv
           return;
         }
         await _replyToSynadex(request, status: 'opened', noteId: note.id);
-        await _openNote(note);
+        await _openNoteFromSynadex(note);
       }
     } catch (error, stackTrace) {
       debugPrint('[Snotee][Bridge] request failed: $error\n$stackTrace');
