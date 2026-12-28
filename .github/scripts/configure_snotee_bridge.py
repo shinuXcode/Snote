@@ -36,11 +36,14 @@ def configure_linux(path: Path) -> None:
         raise SystemExit(f"Expected generated Linux runner not found: {path}")
     source = path.read_text()
 
-    source = source.replace(
-        "G_APPLICATION_NON_UNIQUE",
-        "G_APPLICATION_HANDLES_COMMAND_LINE | G_APPLICATION_HANDLES_OPEN",
-        1,
-    )
+    if "G_APPLICATION_NON_UNIQUE" in source:
+        source = source.replace(
+            "G_APPLICATION_NON_UNIQUE",
+            "G_APPLICATION_HANDLES_COMMAND_LINE | G_APPLICATION_HANDLES_OPEN",
+            1,
+        )
+    elif "G_APPLICATION_HANDLES_COMMAND_LINE | G_APPLICATION_HANDLES_OPEN" not in source:
+        raise SystemExit("Linux runner has an unknown GApplication flag configuration.")
 
     activate_pattern = re.compile(
         r"(static void my_application_activate\(GApplication\* application\)\s*\{)"
@@ -67,11 +70,11 @@ def configure_linux(path: Path) -> None:
     if not match:
         raise SystemExit("Could not find my_application_local_command_line in the generated Linux runner.")
     body = match.group(2)
-    if "return FALSE;" not in body:
-        if "return TRUE;" not in body:
-            raise SystemExit("Unexpected Linux local command-line return value.")
+    if "return TRUE;" in body:
         body = body.rsplit("return TRUE;", 1)[0] + "return FALSE;" + body.rsplit("return TRUE;", 1)[1]
         source = source[: match.start(2)] + body + source[match.end(2) :]
+    elif "return FALSE;" not in body:
+        raise SystemExit("Unexpected Linux local command-line return value.")
 
     path.write_text(source)
     print(f"Configured single-instance URL forwarding in {path}")
