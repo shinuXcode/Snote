@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Configure the Snotee custom URL protocol for generated Flutter runners."""
+"""Configure custom URL handling in generated Flutter platform runners."""
 
 from __future__ import annotations
 
@@ -16,22 +16,14 @@ def configure_plist(path: Path, *, disable_flutter_deep_links: bool = False) -> 
         data = plistlib.load(source)
 
     url_types = data.setdefault("CFBundleURLTypes", [])
-    found = False
-    for entry in url_types:
-        schemes = entry.get("CFBundleURLSchemes", [])
-        if "snotee" in schemes:
-            found = True
-            break
-    if not found:
+    if not any("snotee" in item.get("CFBundleURLSchemes", []) for item in url_types):
         url_types.append(
             {
                 "CFBundleURLName": "com.snote.snotee.bridge",
                 "CFBundleURLSchemes": ["snotee"],
             }
         )
-
     if disable_flutter_deep_links:
-        # app_links owns custom-scheme dispatch on iOS; avoid Flutter's competing handler.
         data["FlutterDeepLinkingEnabled"] = False
 
     with path.open("wb") as destination:
@@ -44,14 +36,11 @@ def configure_linux(path: Path) -> None:
         raise SystemExit(f"Expected generated Linux runner not found: {path}")
     source = path.read_text()
 
-    if "G_APPLICATION_HANDLES_COMMAND_LINE | G_APPLICATION_HANDLES_OPEN" not in source:
-        if "G_APPLICATION_NON_UNIQUE" not in source:
-            raise SystemExit("Linux runner no longer has the expected G_APPLICATION_NON_UNIQUE flag.")
-        source = source.replace(
-            "G_APPLICATION_NON_UNIQUE",
-            "G_APPLICATION_HANDLES_COMMAND_LINE | G_APPLICATION_HANDLES_OPEN",
-            1,
-        )
+    source = source.replace(
+        "G_APPLICATION_NON_UNIQUE",
+        "G_APPLICATION_HANDLES_COMMAND_LINE | G_APPLICATION_HANDLES_OPEN",
+        1,
+    )
 
     activate_pattern = re.compile(
         r"(static void my_application_activate\(GApplication\* application\)\s*\{)"
@@ -87,6 +76,7 @@ def configure_linux(path: Path) -> None:
     path.write_text(source)
     print(f"Configured single-instance URL forwarding in {path}")
 
+
 def configure_windows(path: Path) -> None:
     if not path.is_file():
         raise SystemExit(f"Expected generated Windows runner not found: {path}")
@@ -98,39 +88,6 @@ def configure_windows(path: Path) -> None:
     if "SendAppLinkToInstance()" not in source:
         entry = re.compile(
             r"(int APIENTRY wWinMain\([^)]*\)\s*\{)",
-            re.DOTALL,
-        )
-        match = entry.search(source)
-        if not match:
-            raise SystemExit("Could not find wWinMain in the generated Windows runner.")
-        source = (
-            source[: match.end()]
-            + "\n  // Snotee bridge: forward an incoming URL to the running instance.\n"
-            + "  if (SendAppLinkToInstance()) {\n"
-            + "    return EXIT_SUCCESS;\n"
-            + "  }\n"
-            + source[match.end() :]
-        )
-    if "EXIT_SUCCESS" in source and "#include <cstdlib>" not in source:
-        source = "#include <cstdlib>\n" + source
-
-    path.write_text(source)
-    print(f"Configured app_links URL forwarding in {path}")
-    path.write_text(source)
-    print(f"Configured single-instance URL forwarding in {path}")
-
-
-def configure_windows(path: Path) -> None:
-    if not path.is_file():
-        raise SystemExit(f"Expected generated Windows runner not found: {path}")
-    source = path.read_text()
-    include = '#include "app_links/app_links_plugin_c_api.h"'
-    if include not in source:
-        source = include + "\n" + source
-
-    if "SendAppLinkToInstance()" not in source:
-        entry = re.compile(
-            r"(int APIENTRY wWinMain\\([^)]*\\)\\s*\\{)",
             re.DOTALL,
         )
         match = entry.search(source)
@@ -174,7 +131,7 @@ def main() -> None:
     elif args.target == "windows":
         configure_windows(Path("windows/runner/main.cpp"))
     else:
-        print("Web does not register custom URL schemes; use the documented browser fallback.")
+        print("Web does not register custom URL schemes; use the browser fallback.")
 
 
 if __name__ == "__main__":
