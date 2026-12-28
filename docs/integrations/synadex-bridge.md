@@ -110,7 +110,7 @@ Snotee launches synadex://bridge/v1/result with:
 
 - client=snotee
 - action: the action being completed.
-- status: connected, ok, denied, not-connected, created, opened, not-found, imported, share-sheet-closed, cancelled, too-large, payload-too-large, or error.
+- status: connected, ok, denied, not-connected, created, opened, not-found, imported, share-sheet-closed, file-saved, cancelled, too-large, payload-too-large, or error.
 - state: exact request state. Synadex must compare it with its outstanding request before accepting the result.
 - bridgeVersion=1
 - snoteeVersion: actual running version; do not hard-code.
