@@ -10,10 +10,10 @@ class _FakeNotes extends NoteRepository {
 
   @override
   Future<List<LocalNote>> listAllVisible({int? limit, int offset = 0}) async {
-    final start = offset.clamp(0, items.length);
+    final start = offset.clamp(0, items.length).toInt();
     final end = limit == null
         ? items.length
-        : (start + limit).clamp(0, items.length);
+        : (start + limit).clamp(0, items.length).toInt();
     return items.sublist(start, end);
   }
 
@@ -26,8 +26,8 @@ class _FakeNotes extends NoteRepository {
     final matches = items
         .where((note) => note.title.toLowerCase().contains(query.toLowerCase()))
         .toList(growable: false);
-    final start = offset.clamp(0, matches.length);
-    final end = (start + limit).clamp(0, matches.length);
+    final start = offset.clamp(0, matches.length).toInt();
+    final end = (start + limit).clamp(0, matches.length).toInt();
     return matches.sublist(start, end);
   }
 
