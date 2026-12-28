@@ -8,6 +8,7 @@ import 'package:flutter_quill/flutter_quill.dart';
 import 'app/app_entry.dart';
 import 'app/theme_controller.dart';
 import 'core/settings/app_settings.dart';
+import 'integrations/synadex/synadex_bridge_service.dart';
 import 'ui/snote_theme.dart';
 import 'ui/snote_logo.dart';
 
@@ -67,6 +68,8 @@ Widget _snoteErrorWidget(FlutterErrorDetails details) {
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
+  // Subscribe before runApp so cold-start links are not missed.
+  unawaited(SnoteeBridgeService.instance.initialize());
   ErrorWidget.builder = _snoteErrorWidget;
   _installSnoteErrorLogging();
   final deferForNativeLaunch = !kIsWeb &&
