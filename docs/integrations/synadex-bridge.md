@@ -74,6 +74,20 @@ Snotee opens the fixed callback URI with these query parameters:
 
 Synadex must compare the callback `state` with the request's outstanding state and discard mismatches. State is request correlation, not caller authentication.
 
+
+## Synadex app-discovery behavior
+
+Snotee does not scan the device for other installed apps. The Synadex user starts the hand-off by choosing Connect Snotee; Synadex tries to launch the `snotee://` request and handles an unavailable-handler result with its install/manual fallback.
+
+Prefer attempting `launchUrl(uri, mode: LaunchMode.externalApplication)` directly from the user's button press and handle `false`/platform errors. Do not disable the connection button solely because `canLaunchUrl` returns false: that check can produce false negatives when the OS package-visibility query is not declared.
+
+If Synadex intentionally uses `canLaunchUrl`:
+- Android: add a root-level `<queries>` intent for `ACTION_VIEW` and scheme `snotee` to Synadex's manifest.
+- iOS: add `snotee` to Synadex's `LSApplicationQueriesSchemes` array.
+- Other platforms: still handle a failed launch; do not assume installation detection is guaranteed.
+
+This means an installed native Snotee can be opened by the operating system. A browser/PWA cannot reliably enumerate or launch an installed native app using the custom scheme.
+
 ## Security boundary
 
 1. Treat every incoming URI as untrusted input.
