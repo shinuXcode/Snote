@@ -16,7 +16,10 @@ class SnoteeBridgeService extends ChangeNotifier {
   static const String _connectionKey = 'integration.synadex.bridge.v1.connected';
 
   final FlutterSecureStorage _secureStorage = const FlutterSecureStorage();
+  static const int _maxPendingRequests = 8;
+  static const int _maxRememberedStates = 128;
   final Queue<SynadexBridgeRequest> _pending = Queue<SynadexBridgeRequest>();
+  final LinkedHashSet<String> _seenStates = LinkedHashSet<String>();
   StreamSubscription<Uri>? _subscription;
   bool _initialized = false;
 
@@ -43,6 +46,18 @@ class SnoteeBridgeService extends ChangeNotifier {
     if (request == null) {
       debugPrint('[Snotee][Bridge] ignored an unsupported or malformed link.');
       return;
+    }
+    if (_seenStates.contains(request.state)) {
+      debugPrint('[Snotee][Bridge] ignored a repeated request state.');
+      return;
+    }
+    if (_pending.length >= _maxPendingRequests) {
+      debugPrint('[Snotee][Bridge] request queue is full; ignored a new request.');
+      return;
+    }
+    _seenStates.add(request.state);
+    if (_seenStates.length > _maxRememberedStates) {
+      _seenStates.remove(_seenStates.first);
     }
     _pending.addLast(request);
     notifyListeners();
