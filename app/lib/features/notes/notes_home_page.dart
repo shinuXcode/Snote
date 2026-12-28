@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb, TargetPlatform;
 import 'package:receive_sharing_intent/receive_sharing_intent.dart';
 import 'package:cross_file/cross_file.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:share_plus/share_plus.dart';
 
 import 'package:flutter/material.dart';
@@ -939,21 +940,41 @@ class _NotesHomePageState extends State<NotesHomePage> with WidgetsBindingObserv
           return;
         }
         final fileName = 'snotee-note-' + request.noteId! + '.snote';
-        await SharePlus.instance.share(
-          ShareParams(
-            text: 'Encrypted Snotee note package. Enter the same password in the receiving app.',
-            files: <XFile>[
-              XFile.fromData(
-                bytes,
-                name: fileName,
-                mimeType: 'application/vnd.snotee.notebook',
-              ),
-            ],
-          ),
-        );
+        var handoffStatus = 'share-sheet-closed';
+        if (!kIsWeb && defaultTargetPlatform == TargetPlatform.linux) {
+          // share_plus does not support file sharing on Linux. Save the
+          // encrypted package with the native file picker for manual hand-off.
+          final saved = await FilePicker.saveFile(
+            fileName: fileName,
+            bytes: bytes,
+            mimeType: 'application/vnd.snotee.notebook',
+          );
+          if (saved == null) {
+            await _replyToSynadex(request, status: 'cancelled');
+            return;
+          }
+          handoffStatus = 'file-saved';
+        } else {
+          final box = context.findRenderObject() as RenderBox?;
+          await SharePlus.instance.share(
+            ShareParams(
+              text: 'Encrypted Snotee note package. Enter the same password in the receiving app.',
+              files: <XFile>[
+                XFile.fromData(
+                  bytes,
+                  mimeType: 'application/vnd.snotee.notebook',
+                ),
+              ],
+              fileNameOverrides: <String>[fileName],
+              sharePositionOrigin: box == null
+                  ? null
+                  : box.localToGlobal(Offset.zero) & box.size,
+            ),
+          );
+        }
         await _replyToSynadex(
           request,
-          status: 'share-sheet-closed',
+          status: handoffStatus,
           noteId: request.noteId,
           payload: <String, Object?>{
             'fileName': fileName,
