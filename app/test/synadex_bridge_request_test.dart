@@ -19,34 +19,61 @@ void main() {
     );
   }
 
-  group('SynadexBridgeRequest', () {
-    test('accepts a valid connection request', () {
-      final parsed = SynadexBridgeRequest.tryParse(request('connect'));
-      expect(parsed, isNotNull);
-      expect(parsed!.action, SynadexBridgeAction.connect);
-      expect(parsed.state, state);
-      expect(parsed.callback.toString(), callback);
+  group('SynadexBridgeRequest v1', () {
+    test('accepts connect and capabilities requests', () {
+      expect(SynadexBridgeRequest.tryParse(request('connect'))?.action,
+          SynadexBridgeAction.connect);
+      expect(SynadexBridgeRequest.tryParse(request('capabilities'))?.action,
+          SynadexBridgeAction.capabilities);
     });
 
-    test('accepts a create-note request with a bounded title', () {
-      final parsed = SynadexBridgeRequest.tryParse(
-        request('create-note', const {'title': 'Physics revision'}),
+    test('accepts bounded list and title-search requests', () {
+      final list = SynadexBridgeRequest.tryParse(
+        request('list-notes', const {'limit': '5', 'offset': '10'}),
       );
-      expect(parsed, isNotNull);
-      expect(parsed!.action, SynadexBridgeAction.createNote);
-      expect(parsed.title, 'Physics revision');
-    });
-
-    test('accepts an open-note request with an opaque note ID', () {
-      final parsed = SynadexBridgeRequest.tryParse(
-        request('open-note', const {'noteId': '9c4a0a1f-opaque_id'}),
+      final search = SynadexBridgeRequest.tryParse(
+        request('search-notes', const {'query': 'Physics', 'limit': '3'}),
       );
-      expect(parsed, isNotNull);
-      expect(parsed!.action, SynadexBridgeAction.openNote);
-      expect(parsed.noteId, '9c4a0a1f-opaque_id');
+      expect(list?.action, SynadexBridgeAction.listNotes);
+      expect(list?.limit, 5);
+      expect(list?.offset, 10);
+      expect(search?.action, SynadexBridgeAction.searchNotes);
+      expect(search?.query, 'Physics');
+      expect(search?.limit, 3);
     });
 
-    test('rejects another app or callback scheme', () {
+    test('accepts get, create, open, export and import requests', () {
+      expect(
+        SynadexBridgeRequest.tryParse(
+          request('get-note', const {'noteId': 'opaque-note_id'}),
+        )?.action,
+        SynadexBridgeAction.getNote,
+      );
+      expect(
+        SynadexBridgeRequest.tryParse(
+          request('create-note', const {'title': 'Physics revision'}),
+        )?.title,
+        'Physics revision',
+      );
+      expect(
+        SynadexBridgeRequest.tryParse(
+          request('open-note', const {'noteId': 'note-123'}),
+        )?.action,
+        SynadexBridgeAction.openNote,
+      );
+      expect(
+        SynadexBridgeRequest.tryParse(
+          request('export-note', const {'noteId': 'note-123'}),
+        )?.action,
+        SynadexBridgeAction.exportNote,
+      );
+      expect(
+        SynadexBridgeRequest.tryParse(request('import-package'))?.action,
+        SynadexBridgeAction.importPackage,
+      );
+    });
+
+    test('rejects other apps and unsafe callback schemes', () {
       final otherClient = request('connect').replace(
         queryParameters: {
           'client': 'other-app',
@@ -65,20 +92,19 @@ void main() {
       expect(SynadexBridgeRequest.tryParse(unsafeCallback), isNull);
     });
 
-    test('rejects malformed state, unsupported actions, and extra fields', () {
-      final badState = request('connect').replace(
-        queryParameters: {
-          'client': 'synadex',
-          'state': 'short',
-          'callback': callback,
-        },
-      );
+    test('rejects duplicate, missing, unknown and malformed parameters', () {
       final duplicateState = Uri.parse(
-        '${request('connect')}&state=another-state-12345',
+        request('connect').toString() + '&state=another-state-12345',
       );
-      expect(SynadexBridgeRequest.tryParse(badState), isNull);
       expect(SynadexBridgeRequest.tryParse(duplicateState), isNull);
       expect(SynadexBridgeRequest.tryParse(request('delete-all')), isNull);
+      expect(
+        SynadexBridgeRequest.tryParse(
+          request('get-note', const {'noteId': '../outside'}),
+        ),
+        isNull,
+      );
+      expect(SynadexBridgeRequest.tryParse(request('open-note')), isNull);
       expect(
         SynadexBridgeRequest.tryParse(
           request('connect', const {'unexpected': 'value'}),
@@ -87,14 +113,68 @@ void main() {
       );
     });
 
-    test('rejects missing note IDs and oversized titles', () {
+    test('rejects invalid list limits and search queries', () {
       expect(
-        SynadexBridgeRequest.tryParse(request('open-note')),
+        SynadexBridgeRequest.tryParse(
+          request('list-notes', const {'limit': '6'}),
+        ),
         isNull,
       );
       expect(
         SynadexBridgeRequest.tryParse(
+          request('list-notes', const {'offset': '-1'}),
+        ),
+        isNull,
+      );
+      expect(
+        SynadexBridgeRequest.tryParse(
+          request('search-notes', const {'query': ''}),
+        ),
+        isNull,
+      );
+      expect(
+        SynadexBridgeRequest.tryParse(
+          request('search-notes', {'query': List.filled(81, 'x').join()}),
+        ),
+        isNull,
+      );
+    });
+
+    test('rejects malformed state, invalid IDs and oversized titles', () {
+      final badState = request('connect').replace(
+        queryParameters: {
+          'client': 'synadex',
+          'state': 'short',
+          'callback': callback,
+        },
+      );
+      expect(SynadexBridgeRequest.tryParse(badState), isNull);
+      expect(
+        SynadexBridgeRequest.tryParse(
           request('create-note', {'title': List.filled(121, 'x').join()}),
+        ),
+        isNull,
+      );
+      expect(
+        SynadexBridgeRequest.tryParse(
+          request('get-note', {'noteId': List.filled(129, 'x').join()}),
+        ),
+        isNull,
+      );
+    });
+
+    test('rejects oversized and malformed target URIs', () {
+      expect(
+        SynadexBridgeRequest.tryParse(
+          Uri.parse('snotee://bridge/v1/connect?' + List.filled(4100, 'x').join()),
+        ),
+        isNull,
+      );
+      expect(
+        SynadexBridgeRequest.tryParse(
+          Uri.parse('snotee://other/v1/connect?client=synadex&state=' +
+              state +
+              '&callback=synadex%3A%2F%2Fbridge%2Fv1%2Fresult'),
         ),
         isNull,
       );

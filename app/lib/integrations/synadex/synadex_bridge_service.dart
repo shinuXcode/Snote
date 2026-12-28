@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:collection';
+import 'dart:convert';
 
 import 'package:app_links/app_links.dart';
 import 'package:flutter/foundation.dart';
@@ -14,10 +15,11 @@ class SnoteeBridgeService extends ChangeNotifier {
 
   static final SnoteeBridgeService instance = SnoteeBridgeService._();
   static const String _connectionKey = 'integration.synadex.bridge.v1.connected';
-
-  final FlutterSecureStorage _secureStorage = const FlutterSecureStorage();
   static const int _maxPendingRequests = 8;
   static const int _maxRememberedStates = 128;
+  static const int _maxCallbackPayloadChars = 3500;
+
+  final FlutterSecureStorage _secureStorage = const FlutterSecureStorage();
   final Queue<SynadexBridgeRequest> _pending = Queue<SynadexBridgeRequest>();
   final LinkedHashSet<String> _seenStates = LinkedHashSet<String>();
   StreamSubscription<Uri>? _subscription;
@@ -29,11 +31,10 @@ class SnoteeBridgeService extends ChangeNotifier {
     if (_initialized || kIsWeb) return;
     _initialized = true;
     try {
-      // AppLinks exposes both the cold-start URI and links received while running.
       _subscription = AppLinks().uriLinkStream.listen(
         _acceptUri,
         onError: (Object error, StackTrace stackTrace) {
-          debugPrint('[Snotee][Bridge] incoming link stream failed: $error\\n$stackTrace');
+          debugPrint('[Snotee][Bridge] incoming link stream failed: $error\n$stackTrace');
         },
       );
     } catch (error, stackTrace) {
@@ -89,14 +90,11 @@ class SnoteeBridgeService extends ChangeNotifier {
     required String status,
     String? noteId,
     String? reason,
+    Map<String, Object?>? payload,
   }) async {
     final response = <String, String>{
       'client': 'snotee',
-      'action': switch (request.action) {
-        SynadexBridgeAction.connect => 'connect',
-        SynadexBridgeAction.createNote => 'create-note',
-        SynadexBridgeAction.openNote => 'open-note',
-      },
+      'action': _actionName(request.action),
       'status': status,
       'state': request.state,
       'bridgeVersion': '1',
@@ -105,15 +103,38 @@ class SnoteeBridgeService extends ChangeNotifier {
     if (noteId != null) response['noteId'] = noteId;
     if (reason != null) response['reason'] = reason;
 
+    if (payload != null) {
+      final encoded = base64Url
+          .encode(utf8.encode(jsonEncode(payload)))
+          .replaceAll('=', '');
+      if (encoded.length > _maxCallbackPayloadChars) {
+        response['status'] = 'payload-too-large';
+        response['reason'] = 'Use a smaller page size or export the note package.';
+      } else {
+        response['dataEncoding'] = 'base64url-json';
+        response['data'] = encoded;
+      }
+    }
+
     try {
       final callback = request.callback.replace(queryParameters: response);
-      return await launchUrl(
-        callback,
-        mode: LaunchMode.externalApplication,
-      );
+      if (callback.toString().length > 4096) return false;
+      return await launchUrl(callback, mode: LaunchMode.externalApplication);
     } catch (error) {
       debugPrint('[Snotee][Bridge] could not return to Synadex: $error');
       return false;
     }
   }
+
+  String _actionName(SynadexBridgeAction action) => switch (action) {
+        SynadexBridgeAction.connect => 'connect',
+        SynadexBridgeAction.capabilities => 'capabilities',
+        SynadexBridgeAction.listNotes => 'list-notes',
+        SynadexBridgeAction.searchNotes => 'search-notes',
+        SynadexBridgeAction.getNote => 'get-note',
+        SynadexBridgeAction.createNote => 'create-note',
+        SynadexBridgeAction.openNote => 'open-note',
+        SynadexBridgeAction.exportNote => 'export-note',
+        SynadexBridgeAction.importPackage => 'import-package',
+      };
 }
