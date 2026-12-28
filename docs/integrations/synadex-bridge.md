@@ -94,7 +94,7 @@ snotee://bridge/v1/open-note?client=synadex&state=0123456789abcdef&callback=syna
 snotee://bridge/v1/export-note?client=synadex&state=0123456789abcdef&callback=synadex%3A%2F%2Fbridge%2Fv1%2Fresult&noteId=<URL-encoded-note-id>
 ~~~
 
-Snotee asks for confirmation and a password, then opens the native share sheet with a .snote file. The user chooses Synadex there and supplies the same password separately inside Synadex. The bridge never places the password in a URL or callback. In-memory share hand-off is limited to an estimated 64 MiB; larger notes should use Snotee's normal encrypted file export.
+Snotee asks for confirmation and a password, then opens the native share sheet with a .snote file on Android, iOS, macOS and Windows. On Linux, where share_plus does not support file sharing, Snotee opens a Save File dialog so the user can manually pass the saved package to Synadex. The user supplies the same password separately inside the receiving app. The bridge never places the password in a URL or callback. In-memory hand-off is limited to an estimated 64 MiB; larger notes should use Snotee's normal encrypted file export.
 
 ### Import a .snote package
 
@@ -147,7 +147,7 @@ When Snotee imports a package from Synadex, it creates new note and attachment I
 
 ### System file hand-off
 
-- Snotee export uses the OS share sheet with MIME application/vnd.snotee.notebook and extension .snote.
+- Snotee export uses the OS share sheet with MIME application/vnd.snotee.notebook and extension .snote on supported platforms; Linux saves the package using a native Save File dialog.
 - Android Snotee can receive that MIME type through the system share sheet and asks the user before importing.
 - Other platforms can invoke import-package so Snotee opens its file picker. Do not assume every platform has a configured share extension.
 
@@ -171,7 +171,7 @@ Custom URL schemes alone are insufficient for cryptographic app identity. The us
 | iOS | Custom URL receiver; use import-package to select a file unless a share extension is separately integrated. |
 | Windows | Custom URL receiver plus per-user protocol registration script from the release bundle. |
 | macOS | Custom URL receiver registered in the generated app Info.plist. |
-| Linux | Custom URL receiver plus included per-user desktop handler installer. |
+| Linux | Custom URL receiver plus included per-user desktop handler installer; export saves a .snote file instead of using the unsupported share_plus file share. |
 | Web/PWA | Cannot receive a native custom scheme as an installed app. Synadex must offer a browser/manual fallback. |
 
 Snotee does not scan the device for Synadex. Synadex starts the hand-off from a user action by launching the Snotee URL and must handle launch failure.
