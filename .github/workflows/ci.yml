@@ -38,11 +38,16 @@ jobs:
         working-directory: app
         run: |
           set -euo pipefail
-          flutter create --platforms=android,web,linux --org=com.snote --no-pub .
+          flutter create --platforms=android,web,linux,windows,macos,ios --org=com.snote --no-pub .
           # Build/test the maintained Android integration, not Flutter's stock MainActivity.
           mkdir -p android/app/src/main/kotlin/com/snote/snote
           cp native_android/AndroidManifest.xml android/app/src/main/AndroidManifest.xml
           cp native_android/*.kt android/app/src/main/kotlin/com/snote/snote/
+          python3 ../.github/scripts/configure_snotee_bridge.py --target android
+          python3 ../.github/scripts/configure_snotee_bridge.py --target linux
+          python3 ../.github/scripts/configure_snotee_bridge.py --target windows
+          python3 ../.github/scripts/configure_snotee_bridge.py --target macos
+          python3 ../.github/scripts/configure_snotee_bridge.py --target ios
           rm -f test/widget_test.dart
 
       - name: Configure and verify Android SDK and camera permissions

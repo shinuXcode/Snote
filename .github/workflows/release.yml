@@ -75,6 +75,7 @@ jobs:
             ios) flutter create --platforms=ios --org=com.snote --no-pub . ;;
             web) flutter create --platforms=web --no-pub . ;;
           esac
+          python3 ../.github/scripts/configure_snotee_bridge.py --target "${{ matrix.target }}"
           rm -f test/widget_test.dart
 
       - name: Configure Android
@@ -294,9 +295,26 @@ jobs:
         if: matrix.target == 'android'
         run: cp app/build/app/outputs/flutter-apk/app-release.apk Snotee-Android.apk
 
+      - name: Include Linux URL-handler installer
+        if: matrix.target == 'linux'
+        run: |
+          cp app/tool/install-snotee-linux-url-handler.sh app/build/linux/x64/release/bundle/
+          cp app/tool/uninstall-snotee-linux-url-handler.sh app/build/linux/x64/release/bundle/
+          cp app/tool/snotee-url-handler.sh app/build/linux/x64/release/bundle/
+          chmod +x app/build/linux/x64/release/bundle/install-snotee-linux-url-handler.sh
+          chmod +x app/build/linux/x64/release/bundle/uninstall-snotee-linux-url-handler.sh
+          chmod +x app/build/linux/x64/release/bundle/snotee-url-handler.sh
+
       - name: Package Linux
         if: matrix.target == 'linux'
         run: tar -czf Snotee-Linux.tar.gz -C app/build/linux/x64/release bundle
+
+      - name: Include Windows URL-protocol scripts
+        if: matrix.target == 'windows'
+        shell: pwsh
+        run: |
+          Copy-Item app/tool/install-snotee-windows-protocol.ps1 app/build/windows/x64/runner/Release/
+          Copy-Item app/tool/uninstall-snotee-windows-protocol.ps1 app/build/windows/x64/runner/Release/
 
       - name: Package Windows
         if: matrix.target == 'windows'
